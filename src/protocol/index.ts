@@ -23,6 +23,12 @@ const EXPORT_RESPONSE = "tender/v1/response";
 const CTX_CERTIFICATE = "tender/v1/certificate";
 const CTX_RECORD = "tender/v1/record";
 const CTX_CALL = "tender/v1/call";
+// Specified in docs/API.md of the tender-operator repository, like the headers.
+const CTX_LOGIN = "tender/v1/login";
+
+export const HEADER_CERTIFICATE = "Tender-Certificate";
+export const HEADER_SIGNATURE = "Tender-Signature";
+export const HEADER_READ_TOKEN = "Tender-Read-Token";
 
 const EMAIL_SIZE = 254;
 const KEM_PUBLIC_KEY_SIZE = 1184;
@@ -114,6 +120,21 @@ export const newId = (): string => randomBytes(16).toString("hex");
 /** The OpenID Connect nonce that ties the ID token to the user's keys. */
 export const googleNonce = (keys: UserKeys): string =>
   encodeBytes(sha256(concat(keys.kemPublicKey, keys.signingPublicKey)));
+
+// --- Reading from the operator service ---
+
+/** A new read token. `token` goes in the Tender-Read-Token header, `hash` in the outer header of create_request. */
+export function newReadToken(): { token: string; hash: string } {
+  const token = new Uint8Array(randomBytes(32));
+  return { token: encodeBytes(token), hash: encodeBytes(sha256(token)) };
+}
+
+/**
+ * Signature for the Tender-Signature header. `target` must be exactly what goes
+ * on the HTTP request line: `url.pathname + url.search` of the URL being fetched.
+ */
+export const signLogin = (keys: UserKeys, method: string, target: string): string =>
+  encodeBytes(sign(keys.signingSeed, CTX_LOGIN, utf8(`${method} ${target}`)));
 
 // --- Certificate ---
 

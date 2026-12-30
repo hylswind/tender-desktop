@@ -1,1 +1,122 @@
 # tender-desktop
+
+*The buyer app and the seller app of a confidential tender platform*
+
+[Overview](#overview) • [Build the apps](#build-the-apps) • [Local data and backups](#local-data-and-backups) • [Files](#files) • [Testing](#testing)
+
+On the platform, buyers post requests and sellers answer with sealed tenders. A buyer stays anonymous until they choose a tender. A price and message can be read only by the buyer they were sent to.
+
+## Overview
+
+This repository holds two Electron programs for Windows, written in TypeScript and React. Each has its own Google sign-in, keys and data.
+
+| App | What the user does |
+| --- | --- |
+| Sealed Tender Buyer | Posts requests, reads the tenders received and chooses one or more |
+| Sealed Tender Seller | Finds requests, submits one tender for each and sees the buyer's email once chosen |
+
+The apps do all encryption, decryption and signature checks themselves. They talk to two parties only:
+
+- The [operator service](https://github.com/hylswind/tender-operator), through its [HTTP API](https://github.com/hylswind/tender-operator/blob/main/docs/API.md). It forwards sealed calls to the [enclave service](https://github.com/hylswind/tender-enclave), which defines the [data formats](https://github.com/hylswind/tender-enclave/blob/main/protocol/PROTOCOL.md).
+- Google, to sign in. The ID token goes to the enclave service only, inside a sealed call.
+
+> [!NOTE]
+> This is a proof of concept. The post-quantum cryptography comes from [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum), which has not been independently audited. The programs are not code-signed, so Windows can show a warning when they first start.
+
+## Build the apps
+
+You need Node.js 22.18 or later. Write a configuration file, which is built into both apps:
+
+```json
+{
+  "operator_url": "http://127.0.0.1:8080",
+  "google_client_id": "<client ID>",
+  "google_client_secret": "<client secret>",
+  "enclave_public_keys": { "kem_public_key": "<base64url>", "signing_public_key": "<base64url>" }
+}
+```
+
+| Setting | Value |
+| --- | --- |
+| `operator_url` | Address of the operator service, without a path. It must use HTTPS unless it is a local address |
+| `google_client_id` | ID of a Google OAuth client of type Desktop app. The enclave service must use the same one |
+| `google_client_secret` | Optional. The secret that Google shows for that client. Google can refuse the sign-in without it |
+| `enclave_public_keys` | Content of the public key file that the enclave service writes |
+
+Then build:
+
+```sh
+npm ci
+npm run package -- config.json
+```
+
+This writes `sealed-tender-buyer-windows-x64.zip` and `sealed-tender-seller-windows-x64.zip` to `dist`. There is no installer: unpack a zip file and run the `.exe` in it.
+
+> [!IMPORTANT]
+> Keep the configuration file out of the repository. An app cannot change its configuration when it runs, so build again when the address or the keys change.
+
+> [!TIP]
+> The zip files can also be built on Linux, which needs the `zip` command.
+
+## Local data and backups
+
+Each app keeps its keys, its certificate and its own list in one file, `data.bin`, in `%APPDATA%\Sealed Tender Buyer` or `%APPDATA%\Sealed Tender Seller`. The file is encrypted for the Windows user. Replacing the program folder with a newer version does not touch it.
+
+| App | What its list holds |
+| --- | --- |
+| Buyer | The ID and read token of every request. Nothing else can find or read them again |
+| Seller | A copy of every chosen tender with its request and the buyer's email, which stays after the platform stops serving them |
+
+**Backup and restore** in each app exports the same data to a file. The file is encrypted with AES-256-GCM under a key that scrypt derives from a passphrase. Restoring it needs no Google sign-in.
+
+> [!WARNING]
+> A backup holds only what existed when it was made. Export again after you publish a request or are chosen.
+
+## Files
+
+| Path | Content |
+| --- | --- |
+| `src/buyer/`, `src/seller/` | The rules and the screens of each app |
+| `src/app/` | What both share in the main process: sign-in, saved data, backups and the operator client |
+| `src/ui/` | Shared screen parts |
+| `src/protocol/` | TypeScript implementation of the formats |
+| `protocol/` | Copies of the tag list and the test vectors in `tender-enclave` |
+| `scripts/` | Bundling, packaging and generating `protocol/vectors/from-js.json` |
+| `test/` | Tests against the real services |
+| `assets/` | Program icons |
+
+Keys and cryptography stay in the main process. The renderer is sandboxed and reaches it only through the calls listed in `src/shared.ts`.
+
+After a format change in `tender-enclave`, update the TypeScript code and the copied files.
+
+## Testing
+
+| Command | What it tests |
+| --- | --- |
+| `npm test` | Formats against the vectors, sign-in, backups and configuration |
+| `npm run test:live` | Formats and both apps without windows, against the real services |
+| `npm run test:apps` | Both apps in their windows, against the real services |
+| `npm run test:package` | The zip files. On Windows it also starts the programs |
+
+`test:live` and `test:apps` build the enclave and operator services at the commits named in `test/stack.ts`. They need Git, Go, `psql` and a PostgreSQL server where they can create databases:
+
+```sh
+export TEST_DATABASE_URL=postgres://user:password@127.0.0.1:5432/postgres
+```
+
+To test local checkouts instead, set `TENDER_ENCLAVE_DIR` and `TENDER_OPERATOR_DIR` to their paths.
+
+The tests sign in through the test issuer of `tender-enclave`. That code is in separate programs under `test/`. The packaged apps do not contain it, and no setting makes them skip Google.
+
+### Regenerate the vectors
+
+From a directory that holds both repositories, in this order:
+
+```sh
+(cd tender-enclave && go run ./internal/vectors keys protocol/vectors)
+cp tender-enclave/protocol/vectors/*.json tender-desktop/protocol/vectors/
+(cd tender-desktop && npm run vectors)
+cp tender-desktop/protocol/vectors/from-js.json tender-enclave/protocol/vectors/
+(cd tender-enclave && go run ./internal/vectors records protocol/vectors)
+cp tender-enclave/protocol/vectors/from-go.json tender-desktop/protocol/vectors/
+```
