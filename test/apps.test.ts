@@ -97,16 +97,16 @@ after(async () => {
   await removeFolder(dir);
 });
 
-/** Runs a test and keeps a picture of every window when it fails. */
+/** Runs a test and shows what every window held when it fails. */
 function appTest(name: string, body: () => Promise<void>): void {
   test(name, async () => {
     try {
       await body();
     } catch (error) {
-      if (screenshots) {
-        for (const [i, electron] of running.entries()) {
-          await electron.windows()[0]?.screenshot({ path: join(screenshots, `failure-${i + 1}.png`) });
-        }
+      for (const [i, electron] of running.entries()) {
+        const page = electron.windows()[0];
+        console.error(`Window ${i + 1} showed:\n${await page?.locator("body").innerText()}`);
+        if (screenshots) await page?.screenshot({ path: join(screenshots, `failure-${i + 1}.png`) });
       }
       throw error;
     }

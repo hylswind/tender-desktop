@@ -71,7 +71,8 @@ export class BuyerService extends Account<BuyerData> {
   }
 
   state(): BuyerState {
-    const requests = [...this.#requests.values()].sort((a, b) => b.createdAt - a.createdAt);
+    // Reversed first, because times are whole seconds and equal ones keep their order.
+    const requests = [...this.#requests.values()].reverse().sort((a, b) => b.createdAt - a.createdAt);
     return { ...this.accountState(), requests };
   }
 

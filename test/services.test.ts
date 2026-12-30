@@ -123,6 +123,13 @@ test("a request, a tender, a choice and the buyer's email", async () => {
   assert.equal(other.service.state().chosen.length, 1);
 });
 
+test("the newest request is first, also when several were published within a second", async () => {
+  const { service } = await signedIn(BuyerService, stack, "fast@example.com");
+  const titles = ["First", "Second", "Third", "Fourth"];
+  for (const title of titles) await service.publish({ ...DRAFT, title });
+  assert.deepEqual(service.state().requests.map((r) => r.title), titles.toReversed());
+});
+
 test("saved data is used at the next start, and a backup restores it elsewhere", async () => {
   const buyer = await signedIn(BuyerService, stack, "backup@example.com");
   const first = await buyer.service.publish({ ...DRAFT, title: "First" });
