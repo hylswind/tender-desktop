@@ -11,22 +11,24 @@ import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import * as p from "./index.ts";
 
+const ENCLAVE_REPOSITORY = "https://github.com/hylswind/tender-enclave";
 const ENCLAVE_COMMIT = "c84e30a80f15a1a8df640867d524f7e1b1188f3d";
-const INTEROP = "internal/interop";
 const ROUNDS = 10;
 const dir = mkdtempSync(join(tmpdir(), "interop-"));
 const exe = join(dir, process.platform === "win32" ? "interop.exe" : "interop");
 
 before(() => {
-  const local = process.env["TENDER_ENCLAVE_DIR"];
-  if (local) {
-    execFileSync("go", ["build", "-o", exe, `./${INTEROP}`], { cwd: local, stdio: "inherit" });
-  } else {
-    execFileSync("go", ["install", `github.com/hylswind/tender-enclave/${INTEROP}@${ENCLAVE_COMMIT}`], {
-      env: { ...process.env, GOBIN: dir },
-      stdio: "inherit",
-    });
+  let source = process.env["TENDER_ENCLAVE_DIR"];
+  if (!source) {
+    // Not `go install <path>@<commit>`: that fails while the default branch
+    // of the repository has no go.mod.
+    source = join(dir, "tender-enclave");
+    const git = (...args: string[]) => execFileSync("git", args, { stdio: "inherit" });
+    git("init", "--quiet", source);
+    git("-C", source, "fetch", "--quiet", "--depth=1", ENCLAVE_REPOSITORY, ENCLAVE_COMMIT);
+    git("-C", source, "checkout", "--quiet", "FETCH_HEAD");
   }
+  execFileSync("go", ["build", "-o", exe, "./internal/interop"], { cwd: source, stdio: "inherit" });
 });
 after(() => rmSync(dir, { recursive: true, force: true }));
 
