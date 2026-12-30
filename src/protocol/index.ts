@@ -121,7 +121,7 @@ export const newId = (): string => randomBytes(16).toString("hex");
 export const googleNonce = (keys: UserKeys): string =>
   encodeBytes(sha256(concat(keys.kemPublicKey, keys.signingPublicKey)));
 
-// --- Reading from the operator service ---
+// --- Access to the operator service ---
 
 /** A new read token. `token` goes in the Tender-Read-Token header, `hash` in the outer header of create_request. */
 export function newReadToken(): { token: string; hash: string } {
@@ -132,9 +132,10 @@ export function newReadToken(): { token: string; hash: string } {
 /**
  * Signature for the Tender-Signature header. `target` must be exactly what goes
  * on the HTTP request line: `url.pathname + url.search` of the URL being fetched.
+ * `body` is the exact text sent, empty for a GET.
  */
-export const signLogin = (keys: UserKeys, method: string, target: string): string =>
-  encodeBytes(sign(keys.signingSeed, CTX_LOGIN, utf8(`${method} ${target}`)));
+export const signLogin = (keys: UserKeys, method: string, target: string, body: string): string =>
+  encodeBytes(sign(keys.signingSeed, CTX_LOGIN, utf8(`${method} ${target} ${encodeBytes(sha256(utf8(body)))}`)));
 
 // --- Certificate ---
 

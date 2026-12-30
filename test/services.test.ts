@@ -192,6 +192,38 @@ test("a request whose answer was lost is not published twice", async () => {
   assert.equal(JSON.parse(buyer.storage.text!).data.requests.length, 1);
 });
 
+test("a seller call has a login, a buyer call never has one", async () => {
+  const buyer = await signedIn(BuyerService, stack, "headers-buyer@example.com");
+  const seller = await signedIn(SellerService, stack, "headers-seller@example.com");
+  const realFetch = globalThis.fetch;
+  const sent: { target: string; login: boolean; body: string }[] = [];
+  globalThis.fetch = (url, init) => {
+    const headers = new Headers(init?.headers);
+    const login = headers.has("Tender-Certificate");
+    assert.equal(headers.has("Tender-Signature"), login);
+    sent.push({ target: new URL(String(url)).pathname, login, body: String(init?.body ?? "") });
+    return realFetch(url, init);
+  };
+  try {
+    const id = await buyer.service.publish(DRAFT);
+    await buyer.service.refresh();
+    assert.ok(sent.length >= 2 && sent.every((c) => !c.login));
+    sent.length = 0;
+    await seller.service.search({ text: "", tags: [] });
+    await seller.service.submit({ requestId: id, price: "1", currency: "TWD", message: "m" });
+    assert.ok(sent.length >= 3 && sent.every((c) => c.login));
+    const call = sent.find((c) => c.target === "/v1/sealed")!;
+    assert.deepEqual(Object.keys(JSON.parse(call.body)).sort(), ["op", "request_id", "sealed"]);
+    sent.length = 0;
+    await buyer.service.refresh();
+    const [tender] = buyer.service.state().requests.find((r) => r.id === id)!.tenders;
+    await buyer.service.award(id, [tender!.id]);
+    assert.ok(sent.some((c) => c.target === "/v1/sealed") && sent.every((c) => !c.login));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test("a rejected request leaves nothing behind", async () => {
   const fast = await signedIn(BuyerService, stack, "fast@example.com", { now: () => Math.floor(Date.now() / 1000) + 3600 });
   await assert.rejects(fast.service.publish({ ...DRAFT, days: 30 }), code("expiry_out_of_range"));

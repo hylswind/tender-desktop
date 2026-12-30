@@ -17,7 +17,7 @@ import type { Config } from "../src/app/config.ts";
 
 const SOURCES = {
   "tender-enclave": { commit: "c08e2b1e09f5e890dbd7a2e4c05934423d1a3da8", directory: process.env["TENDER_ENCLAVE_DIR"] },
-  "tender-operator": { commit: "857e1ee5396f76f00c166ab4ace4ba36fb2dba92", directory: process.env["TENDER_OPERATOR_DIR"] },
+  "tender-operator": { commit: "a6672216525e98b37446d2f97b5fd84f954d3c9e", directory: process.env["TENDER_OPERATOR_DIR"] },
 };
 
 /** Builds a Go program of another repository and returns its path. */
