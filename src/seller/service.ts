@@ -4,6 +4,7 @@ import { AppError } from "../app/errors.ts";
 import { mayHaveSucceeded } from "../app/operator.ts";
 import type { SearchQuery } from "../app/operator.ts";
 import * as p from "../protocol/index.ts";
+import { RETENTION } from "../shared.ts";
 
 export interface OpenRequest {
   id: string;
@@ -73,7 +74,7 @@ export class SellerService extends Account<SellerData> {
     const saved = (this.user?.data.chosen ?? []).toSorted((a, b) => b.createdAt - a.createdAt);
     const served = new Set(this.#served.map((t) => t.id));
     // Until the first answer, only the time tells whether the service has it.
-    const isPast = (t: ChosenTender) => (this.loaded ? !served.has(t.id) : this.now() >= t.request.expiresAt);
+    const isPast = (t: ChosenTender) => (this.loaded ? !served.has(t.id) : this.now() >= t.request.expiresAt + RETENTION);
     const chosenIds = new Set(saved.map((t) => t.id));
     return {
       ...this.accountState(),
