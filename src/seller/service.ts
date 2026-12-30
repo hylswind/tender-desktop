@@ -85,7 +85,7 @@ export class SellerService extends Account<SellerData> {
   }
 
   protected async fetchAll(user: User<SellerData>): Promise<void> {
-    const answer = await this.operator.myTenders(user.keys, user.certificate);
+    const answer = await this.operator.myTenders(user);
     if (this.user !== user) return;
     const served: MyTender[] = [];
     let saveNeeded = false;
@@ -128,7 +128,7 @@ export class SellerService extends Account<SellerData> {
 
   async search(query: SearchQuery): Promise<FoundRequests> {
     const user = this.requireUser();
-    const answer = await this.operator.search(query, user.keys, user.certificate);
+    const answer = await this.operator.search(query, user);
     const requests: OpenRequest[] = [];
     for (const record of answer.requests) {
       try {
@@ -147,7 +147,7 @@ export class SellerService extends Account<SellerData> {
     const params = { request_id: requestId, price, currency, message };
     const call = p.sealSigned(this.kemKey, "submit_tender", params, user.keys, user.certificate);
     try {
-      await this.operator.send("submit_tender", { request_id: requestId, seller_email: user.email }, call);
+      await this.operator.send("submit_tender", { request_id: requestId }, call, user);
     } catch (error) {
       if (mayHaveSucceeded(error)) throw new AppError("submit_unsure", { cause: error });
       if (error instanceof AppError && error.code === "conflict") throw new AppError("already_tendered", { cause: error });
