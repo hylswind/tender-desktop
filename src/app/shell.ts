@@ -1,6 +1,6 @@
 // The Electron part that both apps share: one window, the saved file and the
 // calls from the renderer.
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } from "electron";
 import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Account, AccountState, Deps, Storage } from "./account.ts";
@@ -156,6 +156,9 @@ export function runApp<S extends Service>(options: AppOptions<S>): void {
     ipcMain.handle("getState", () => service.state());
 
     Menu.setApplicationMenu(null);
+    // The spell checker would download dictionaries, even for a window without it.
+    session.defaultSession.setSpellCheckerLanguages([]);
+    session.defaultSession.setSpellCheckerEnabled(false);
     window = new BrowserWindow({
       title: options.name,
       width: 1280,
@@ -169,7 +172,7 @@ export function runApp<S extends Service>(options: AppOptions<S>): void {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
-        spellcheck: false, // Would download dictionaries.
+        spellcheck: false,
       },
     });
     window.on("closed", () => {
