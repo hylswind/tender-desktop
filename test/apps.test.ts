@@ -2,7 +2,7 @@
 // services. See test/stack.ts for what it needs. With SCREENSHOTS set to a
 // directory, it saves a picture of each screen there.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { _electron } from "playwright-core";
 import type { ElectronApplication, Page } from "playwright-core";
 import { buildApp } from "../scripts/build.ts";
 import type { AppId } from "../scripts/build.ts";
-import { startStack } from "./stack.ts";
+import { removeFolder, startStack } from "./stack.ts";
 import type { Stack } from "./stack.ts";
 
 const screenshots = process.env["SCREENSHOTS"];
@@ -94,7 +94,7 @@ before(async () => {
 after(async () => {
   for (const electron of [...running]) await electron.close();
   await stack?.stop();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  await removeFolder(dir);
 });
 
 /** Runs a test and keeps a picture of every window when it fails. */

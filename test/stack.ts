@@ -6,7 +6,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -33,6 +34,12 @@ export function buildProgram(repository: keyof typeof SOURCES, packagePath: stri
   execFileSync("go", ["build", "-o", program, packagePath], { cwd: source, stdio: "inherit" });
   return program;
 }
+
+/**
+ * Windows refuses to delete read-only files, such as Git objects, and programs
+ * that have only just ended. Unlike `rmSync`, `rm` handles both.
+ */
+export const removeFolder = (path: string) => rm(path, { recursive: true, force: true, maxRetries: 10 });
 
 export interface Enclave {
   url: string;
@@ -123,7 +130,7 @@ export async function startStack(retention = "168h"): Promise<Stack> {
       enclave.process.stdin!.end();
       await Promise.all([stopped(operator), stopped(enclave.process)]);
       psql(admin, `DROP DATABASE ${database}`);
-      rmSync(dir, { recursive: true, force: true });
+      await removeFolder(dir);
     },
   };
 }

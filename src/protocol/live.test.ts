@@ -2,11 +2,11 @@
 // keys, so both directions are covered beyond the fixed vectors. The test plays
 // the operator service, which keeps the records. Needs the Go toolchain.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { buildProgram, startEnclave } from "../../test/stack.ts";
+import { buildProgram, removeFolder, startEnclave } from "../../test/stack.ts";
 import * as p from "./index.ts";
 
 type StoredRecord = p.WireRecord & { type: string };
@@ -18,7 +18,7 @@ let program: string;
 before(() => {
   program = buildProgram("tender-enclave", "./internal/testenclave", dir);
 });
-after(() => rmSync(dir, { recursive: true, force: true }));
+after(() => removeFolder(dir));
 
 for (let round = 1; round <= ROUNDS; round++) {
   test(`live exchange with Go, round ${round}`, async () => {

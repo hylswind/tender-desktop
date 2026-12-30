@@ -2,7 +2,7 @@
 // packaged programs. It replaces the contents of dist.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -11,6 +11,7 @@ import { chromium } from "playwright-core";
 import { APPS } from "../scripts/build.ts";
 import type { AppId } from "../scripts/build.ts";
 import type { Config } from "../src/app/config.ts";
+import { removeFolder } from "./stack.ts";
 
 const root = join(import.meta.dirname, "..");
 const dir = mkdtempSync(join(tmpdir(), "tender-package-"));
@@ -28,7 +29,7 @@ before(() => {
   writeFileSync(file, JSON.stringify(config));
   execFileSync(process.execPath, [join(root, "scripts/package.ts"), file], { stdio: "inherit" });
 });
-after(() => rmSync(dir, { recursive: true, force: true }));
+after(() => removeFolder(dir));
 
 for (const id of ids) {
   test(`the packaged ${id} app has no test sign-in and runs only its own code`, async () => {
