@@ -1,0 +1,23 @@
+{
+  "name": "tender-desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node scripts/run-in-electron.ts src/protocol/protocol.test.ts",
+    "test:live": "node scripts/run-in-electron.ts src/protocol/live.test.ts",
+    "vectors": "node scripts/make-vectors.ts"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "electron": "45.8.3",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
