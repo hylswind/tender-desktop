@@ -7,7 +7,7 @@ import type { Config } from "../src/app/config.ts";
 import { BuyerService } from "../src/buyer/service.ts";
 import type { Draft } from "../src/buyer/service.ts";
 import { SellerService } from "../src/seller/service.ts";
-import { DAY } from "../src/shared.ts";
+import { DAY, RETENTION } from "../src/shared.ts";
 import { startStack } from "./stack.ts";
 import type { Stack } from "./stack.ts";
 
@@ -229,6 +229,21 @@ test("without the platform, the last state stays and the problem is reported", a
   assert.equal(offline.service.state().email, "offline@example.com");
   assert.equal(offline.service.state().problem, "network");
   assert.equal(offline.service.state().loaded, false);
+
+  // The platform keeps a chosen tender until its retention end, so only then is it past.
+  const seller = await signedIn(SellerService, stack, "offline-seller@example.com");
+  const { id, expiresAt } = buyer.service.state().requests[0]!;
+  await seller.service.submit({ requestId: id, price: "1", currency: "TWD", message: "m" });
+  await buyer.service.refresh();
+  await buyer.service.award(id, [buyer.service.state().requests[0]!.tenders[0]!.id]);
+  await seller.service.refresh();
+  for (const [time, chosen, past] of [[expiresAt + RETENTION - 1, 1, 0], [expiresAt + RETENTION, 0, 1]] as const) {
+    const { service } = open(SellerService, stack, "", { storage: seller.storage, config, now: () => time });
+    await service.load();
+    await service.refresh();
+    assert.equal(service.state().chosen.length, chosen);
+    assert.equal(service.state().past.length, past);
+  }
 });
 
 test("after the retention end the seller keeps the chosen tender", async () => {
