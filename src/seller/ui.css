@@ -1,0 +1,300 @@
+:root {
+  --ink: #10281f;
+  --dark: #0f4636;
+  --lining: #1b6a53;
+  --tint: #e3eee8;
+  --muted: #48605a;
+  --line: #c3d3cb;
+  --field: #6f8a80;
+  --tag-border: #6f8a80;
+  --shade: rgba(16, 40, 31, 0.55);
+}
+
+/* The whole row opens, but only its title is the button. */
+
+.opens {
+  position: relative;
+}
+.open {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: underline 1px var(--lining);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.open:hover {
+  text-decoration-thickness: 2px;
+}
+.open:focus-visible {
+  outline: none;
+}
+.open:focus-visible::after {
+  outline: 3px solid var(--lining);
+}
+
+/* Find requests */
+
+.find-header {
+  padding: 28px 40px 16px;
+  display: grid;
+  gap: 14px;
+}
+.find-header input[type="search"] {
+  min-height: 50px;
+  font-size: 18px;
+}
+.find-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.active-tag {
+  min-height: 44px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--dark);
+  color: #fff;
+  font-weight: 500;
+  line-height: normal;
+  cursor: pointer;
+}
+.tag-panel {
+  display: grid;
+  gap: 8px;
+  background: var(--tint);
+  padding: 16px;
+  border-radius: 8px;
+}
+.tag-panel .tag-group-name {
+  color: inherit;
+}
+.results {
+  padding: 0 40px 32px;
+}
+.results-title {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 10px;
+  font-weight: 600;
+}
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.result-text {
+  flex: 1 1 380px;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.result .open {
+  font-size: 19px;
+  line-height: 1.35;
+}
+.excerpt {
+  max-width: 39em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.result-time {
+  flex: 0 0 150px;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+.result-time strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+.more {
+  margin-top: 20px;
+}
+
+/* One request, with a panel beside it */
+
+.details {
+  padding: 20px 40px 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 56px;
+}
+.details > article {
+  flex: 999 1 400px;
+  min-width: 0;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.details h1 {
+  line-height: 1.3;
+}
+.description {
+  font-size: 17px;
+  line-height: 1.75;
+  max-width: 34em;
+}
+.details dl {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 14px 16px;
+  border-top: 2px solid var(--ink);
+  padding-top: 18px;
+}
+.details dt {
+  color: var(--muted);
+}
+dd.strong {
+  font-weight: 600;
+}
+.panel,
+.panel-with-envelope {
+  flex: 1 1 380px;
+  min-width: 0;
+  align-self: flex-start;
+  background: var(--tint);
+  border-radius: 12px;
+}
+.panel {
+  padding: 24px;
+  display: grid;
+  gap: 18px;
+}
+.panel h2,
+.my-tender h2 {
+  font-size: 21px;
+}
+.price-row {
+  display: flex;
+  gap: 12px;
+}
+.price-row .field:first-child {
+  flex: 0 0 104px;
+}
+.price-row .field:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.price-row input.price-input {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.my-price {
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.panel-with-envelope {
+  --flap: var(--tint);
+  overflow: hidden;
+}
+.panel-with-envelope .envelope {
+  padding: 24px 24px 56px;
+}
+.panel-with-envelope .flap {
+  height: 41px;
+}
+.panel-with-envelope .letter {
+  padding: 14px 20px;
+}
+.copy-email {
+  padding: 4px 24px 0;
+}
+.my-tender {
+  padding: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+/* My tenders */
+
+.mine-page {
+  gap: 36px;
+}
+.mine-page > h1 {
+  margin-bottom: -16px;
+}
+.mine-page .list-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding-bottom: 10px;
+}
+.mine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mine-title {
+  flex: 1 1 250px;
+}
+.mine-title .open {
+  font-size: 17px;
+}
+.mine-price {
+  flex: 0 0 140px;
+}
+.mine-end,
+.mine-email {
+  flex: 0 0 340px;
+  max-width: 100%;
+}
+.mine-price,
+.mine-end,
+.mine-email > div {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  font-size: 17px;
+}
+.mine-price strong,
+.mine-email strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.mine-email {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mine-email > div {
+  min-width: 0;
+}
+/* Above the area that opens the row, so that the email can be selected and copied. */
+.mine-email strong,
+.mine-email button {
+  position: relative;
+  z-index: 1;
+}
+.mine-email button {
+  flex: none;
+  min-width: 84px;
+  padding: 0 14px;
+}
