@@ -47,7 +47,11 @@ for (const id of ids) {
 
   test(`the unpacked ${id} zip file starts`, { skip: process.platform !== "win32" }, async () => {
     const unpacked = join(dir, id);
-    execFileSync("powershell", ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${join(root, "dist", `sealed-tender-${id}-windows-x64.zip`)}' -DestinationPath '${unpacked}'`]);
+    const zip = join(root, "dist", `sealed-tender-${id}-windows-x64.zip`);
+    // Windows PowerShell cannot use the modules of a PowerShell 7 that started this test.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"));
+    const command = `$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '${zip}' -DestinationPath '${unpacked}'`;
+    execFileSync("powershell", ["-NoProfile", "-Command", command], { env, stdio: "inherit" });
     const port = id === "buyer" ? 19222 : 19223;
     const child = spawn(join(unpacked, APPS[id], `${APPS[id]}.exe`), [`--remote-debugging-port=${port}`], {
       stdio: "ignore",
