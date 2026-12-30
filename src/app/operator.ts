@@ -31,12 +31,18 @@ export class OperatorClient {
     return body as T;
   }
 
-  /** Sends a sealed call and returns the enclave service's result, or throws its error code. */
-  async send<T>(op: string, outer: object, call: p.SealedCall<T>): Promise<T> {
-    const { sealed_response } = await this.#fetch<{ sealed_response: string }>(new URL("/v1/sealed", this.#origin), {
+  /**
+   * Sends a sealed call and returns the enclave service's result, or throws its
+   * error code. Only a seller passes `login`: a buyer's certificate would tell
+   * the operator who the buyer is.
+   */
+  async send<T>(op: string, outer: object, call: p.SealedCall<T>, login?: SellerLogin): Promise<T> {
+    const url = new URL("/v1/sealed", this.#origin);
+    const body = JSON.stringify({ op, ...outer, sealed: p.encodeBytes(call.sealed) });
+    const { sealed_response } = await this.#fetch<{ sealed_response: string }>(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ op, ...outer, sealed: p.encodeBytes(call.sealed) }),
+      headers: { "Content-Type": "application/json", ...(login && loginHeaders(login, "POST", url, body)) },
+      body,
     });
     let response: p.SealedResponse<T>;
     try {
@@ -54,29 +60,35 @@ export class OperatorClient {
     });
   }
 
-  #sellerGet<T>(target: string, keys: p.UserKeys, certificate: Uint8Array): Promise<T> {
+  #sellerGet<T>(target: string, login: SellerLogin): Promise<T> {
     const url = new URL(target, this.#origin);
-    return this.#fetch(url, {
-      headers: {
-        [p.HEADER_CERTIFICATE]: p.encodeBytes(certificate),
-        [p.HEADER_SIGNATURE]: p.signLogin(keys, "GET", url.pathname + url.search),
-      },
-    });
+    return this.#fetch(url, { headers: loginHeaders(login, "GET", url, "") });
   }
 
-  search(query: SearchQuery, keys: p.UserKeys, certificate: Uint8Array): Promise<{ requests: p.WireRecord[]; next_cursor: string | null }> {
+  search(query: SearchQuery, login: SellerLogin): Promise<{ requests: p.WireRecord[]; next_cursor: string | null }> {
     const params = new URLSearchParams();
     if (query.text.trim()) params.set("q", query.text);
     for (const tag of query.tags) params.append("tags", tag);
     if (query.cursor) params.set("cursor", query.cursor);
     // A "?" with nothing after it would be sent, but is not part of url.search.
-    return this.#sellerGet(`/v1/requests${params.size ? `?${params}` : ""}`, keys, certificate);
+    return this.#sellerGet(`/v1/requests${params.size ? `?${params}` : ""}`, login);
   }
 
-  myTenders(keys: p.UserKeys, certificate: Uint8Array): Promise<{ tenders: { tender: p.WireRecord; request: p.WireRecord; award: p.WireRecord | null }[] }> {
-    return this.#sellerGet("/v1/my/tenders", keys, certificate);
+  myTenders(login: SellerLogin): Promise<{ tenders: { tender: p.WireRecord; request: p.WireRecord; award: p.WireRecord | null }[] }> {
+    return this.#sellerGet("/v1/my/tenders", login);
   }
 }
+
+/** What a seller proves their identity with. */
+export interface SellerLogin {
+  keys: p.UserKeys;
+  certificate: Uint8Array;
+}
+
+const loginHeaders = ({ keys, certificate }: SellerLogin, method: string, url: URL, body: string): Record<string, string> => ({
+  [p.HEADER_CERTIFICATE]: p.encodeBytes(certificate),
+  [p.HEADER_SIGNATURE]: p.signLogin(keys, method, url.pathname + url.search, body),
+});
 
 export interface SearchQuery {
   text: string;
