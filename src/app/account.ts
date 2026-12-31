@@ -14,6 +14,8 @@ export interface Storage {
   save(text: string): Promise<void>;
   /** Keeps data that this build cannot use out of the way of new data. */
   setAside(): Promise<void>;
+  /** Deletes the data, and what was set aside. When it fails, the data is still there. */
+  clear(): Promise<void>;
 }
 
 export interface Deps {
@@ -149,6 +151,29 @@ export abstract class Account<Data> {
 
   cancelSignIn(): void {
     this.#signIn?.abort();
+  }
+
+  /**
+   * Deletes the user's keys and data from this computer. Signing in again makes
+   * new keys, which are a new user to the platform even with the same email.
+   */
+  async signOut(): Promise<void> {
+    const user = this.requireUser();
+    // From here on nothing writes the data again, whatever is still running.
+    this.user = null;
+    const result = this.#saving.then(() => this.deps.storage.clear());
+    this.#saving = result.catch(() => {});
+    try {
+      await result;
+    } catch (cause) {
+      this.user = user;
+      throw new AppError("sign_out_failed", { cause });
+    }
+    clearInterval(this.#timer);
+    this.problem = null;
+    this.loaded = false;
+    this.resetView();
+    this.onChange();
   }
 
   /** Switches to a user only after the data is on disk. */

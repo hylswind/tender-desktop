@@ -16,8 +16,8 @@ import { createInterface } from "node:readline";
 import type { Config } from "../src/app/config.ts";
 
 const SOURCES = {
-  "tender-enclave": { commit: "c08e2b1e09f5e890dbd7a2e4c05934423d1a3da8", directory: process.env["TENDER_ENCLAVE_DIR"] },
-  "tender-operator": { commit: "a6672216525e98b37446d2f97b5fd84f954d3c9e", directory: process.env["TENDER_OPERATOR_DIR"] },
+  "tender-enclave": { commit: "cf9190a429c826c854c748e433fbec373b6281c8", directory: process.env["TENDER_ENCLAVE_DIR"] },
+  "tender-operator": { commit: "a1cb39cfcdcbefb4e52a99ce969a426c816f78b2", directory: process.env["TENDER_OPERATOR_DIR"] },
 };
 
 /** Builds a Go program of another repository and returns its path. */

@@ -16,6 +16,8 @@ type Remote<T> = { [K in keyof T]: T[K] extends (...args: infer A) => Promise<in
 export interface CommonCalls {
   signIn(): Promise<void>;
   cancelSignIn(): Promise<void>;
+  /** Deletes the keys and data on this computer. */
+  signOut(): Promise<void>;
   /** Does now what the app does every minute. The new state tells whether it succeeded. */
   refresh(): Promise<void>;
   /** Returns the name of the saved file, or null when the user cancelled. */
@@ -45,6 +47,6 @@ export type Bridge<Calls, State extends AccountState> = Remote<Calls> & {
 export type BuyerBridge = Bridge<BuyerCalls, BuyerState>;
 export type SellerBridge = Bridge<SellerCalls, SellerState>;
 
-export const COMMON_CALLS = ["signIn", "cancelSignIn", "refresh", "exportBackup", "chooseBackup", "restoreBackup"] as const;
+export const COMMON_CALLS = ["signIn", "cancelSignIn", "signOut", "refresh", "exportBackup", "chooseBackup", "restoreBackup"] as const;
 export const BUYER_CALLS = [...COMMON_CALLS, "publish", "award"] as const satisfies (keyof BuyerCalls)[];
 export const SELLER_CALLS = [...COMMON_CALLS, "search", "submit"] as const satisfies (keyof SellerCalls)[];

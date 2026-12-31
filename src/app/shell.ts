@@ -1,7 +1,7 @@
 // The Electron part that both apps share: one window, the saved file and the
 // calls from the renderer.
 import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } from "electron";
-import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Account, AccountState, Deps, Storage } from "./account.ts";
 import type { Config } from "./config.ts";
@@ -63,6 +63,11 @@ function fileStorage(name: string, directory: string): Storage {
           "Sign in again or restore a backup file.",
       );
     },
+    async clear() {
+      const others = (await readdir(directory)).filter((file) => file === "data.bin.new" || /^data-\d+\.old$/.test(file));
+      // The file in use goes last, so that it is still there when another one can't be deleted.
+      for (const file of [...others, "data.bin"]) await rm(join(directory, file), { force: true, maxRetries: 5 });
+    },
   };
 }
 
@@ -114,6 +119,7 @@ export function runApp<S extends Service>(options: AppOptions<S>): void {
         window?.focus();
       },
       cancelSignIn: async () => service.cancelSignIn(),
+      signOut: () => service.signOut(),
       refresh: () => service.refresh(),
       async exportBackup(passphrase: string) {
         const file = await service.exportBackup(passphrase);

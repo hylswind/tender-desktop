@@ -69,12 +69,23 @@ function App({ state }: { state: SellerState }) {
   );
   return (
     <Frame
+      bridge={bridge}
       brand={brand}
       email={state.email}
       problem={state.problem}
       menu={menu}
       backupOpen={view.page === "backup"}
       onBackup={() => setView({ page: "backup" })}
+      signOutConsequences={
+        <>
+          <p>
+            <strong>The tenders you submitted stay on the platform, and a buyer can still choose them.</strong> This app then shows you neither the choice nor
+            the buyer’s email, unless you restore a backup file of your current keys.
+          </p>
+          <p>After the next sign-in you are a new seller. My tenders starts empty, and you can submit another tender on the same requests. The buyer sees both.</p>
+          <p>An older backup file doesn’t include past tenders you were chosen for after you exported it.</p>
+        </>
+      }
     >
       {view.page === "find" && !openRequest && <FindPage search={search} onOpen={(open) => setView({ page: "find", open })} />}
       {openRequest && (
