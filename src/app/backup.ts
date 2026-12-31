@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scrypt } from "node:cryp
 import { decodeBytes, encodeBytes } from "../protocol/index.ts";
 import { AppError } from "./errors.ts";
 
+// Not the name of the apps: another value would make existing backup files unreadable.
 const FORMAT = "sealed-tender-backup";
 const VERSION = 1;
 const SCRYPT = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };

@@ -3,8 +3,8 @@ import type { BuyerCalls, CommonCalls } from "../shared.ts";
 import { BuyerService } from "./service.ts";
 
 export const buyerApp: AppOptions<BuyerService> = {
-  name: "Sealed Tender Buyer",
-  backupName: "sealed-tender-buyer-backup",
+  name: "Requestack Buyer",
+  backupName: "requestack-buyer-backup",
   create: (deps) => new BuyerService(deps),
   calls: (service) =>
     ({

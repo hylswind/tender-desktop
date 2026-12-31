@@ -11,7 +11,7 @@ import type { ChosenTender, MyTender, OpenRequest, SellerState } from "./service
 const bridge = window.tender as SellerBridge;
 
 const brand: Brand = {
-  name: "Sealed Tender Seller",
+  name: "Requestack Seller",
   patternSize: [24, 12],
   pattern: (
     <path
