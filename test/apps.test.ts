@@ -186,7 +186,8 @@ appTest("a buyer and sellers use both apps from sign-in to the buyer's email", a
   await buyer.page.getByText("TWD 480,000").waitFor();
   for (const box of await buyer.page.getByRole("checkbox").all()) await box.check();
   await buyer.shoot("buyer-tenders");
-  await buyer.page.getByRole("checkbox").nth(1).uncheck();
+  // The order of tenders from the same second is random.
+  await buyer.page.getByRole("article").filter({ hasText: "bids@olivegrid.example" }).getByRole("checkbox").uncheck();
   await button(buyer, "Choose 1 tender").click();
   await buyer.page.getByRole("heading", { name: "Share your email with 1 seller?" }).waitFor();
   await buyer.shoot("buyer-confirm");
