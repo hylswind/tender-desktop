@@ -64,13 +64,13 @@ Each app keeps its keys, its certificate and its own list in one file, `data.bin
 
 | App | What its list holds |
 | --- | --- |
-| Buyer | The ID and read token of every request. Nothing else can find or read them again |
+| Buyer | The ID and read token of every request, without which nothing can find or read it again, and a copy of the request and its chosen tenders, which stays after the platform stops serving them |
 | Seller | A copy of every chosen tender with its request and the buyer's email, which stays after the platform stops serving them |
 
 **Backup and restore** in each app exports the same data to a file. The file is encrypted with AES-256-GCM under a key that scrypt derives from a passphrase. Restoring it needs no Google sign-in.
 
 > [!WARNING]
-> A backup holds only what existed when it was made. Export again after you publish a request or are chosen.
+> A backup holds only what existed when it was made. Export again after you publish a request, choose a tender or are chosen.
 
 ## Files
 
