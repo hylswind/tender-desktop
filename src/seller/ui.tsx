@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { BackupPage, Envelope, ErrorText, Frame, start, TagPicker, Tags, toggled, unwrap, useCall, Welcome } from "../ui/common.tsx";
+import { BackupPage, Envelope, ErrorText, Frame, start, TagPicker, Tags, toggled, unwrap, useCall, Welcome, PAST_NOTE, useCopy } from "../ui/common.tsx";
 import type { Brand } from "../ui/common.tsx";
 import { count, formatPrice, formatTime, parsePrice, timeLeft } from "../ui/format.ts";
 import { isValidMessage, isValidPrice, MAX_MESSAGE, TAG_GROUPS } from "../protocol/validate.ts";
@@ -381,14 +381,6 @@ function TenderPanel({ request, sent, draft, onDraft, onViewMine }: {
 }
 
 // --- My tenders ---
-
-const PAST_NOTE = "No longer on the platform. Saved on this computer.";
-
-function useCopy(text: string) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => void navigator.clipboard.writeText(text).then(() => setCopied(true));
-  return { copied, copy };
-}
 
 function MinePage({ state, onOpen }: { state: SellerState; onOpen(id: string): void }) {
   const { chosen, waiting, past } = state;

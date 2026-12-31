@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Storage } from "../src/app/account.ts";
+import { sealBackup } from "../src/app/backup.ts";
 import type { Config } from "../src/app/config.ts";
 import { BuyerService } from "../src/buyer/service.ts";
 import type { Draft } from "../src/buyer/service.ts";
@@ -165,6 +166,54 @@ test("saved data is used at the next start, and a backup restores it elsewhere",
   await assert.rejects(seller.service.restoreBackup(file, "passphrase", true), code("bad_backup"));
 });
 
+test("data and backups from before the app kept copies still work", async () => {
+  const buyer = await signedIn(BuyerService, stack, "older@example.com");
+  const seller = await signedIn(SellerService, stack, "older-seller@example.com");
+  const id = await buyer.service.publish(DRAFT);
+  await seller.service.submit({ requestId: id, price: "1", currency: "TWD", message: "m" });
+  await buyer.service.refresh();
+  await buyer.service.award(id, [buyer.service.state().requests[0]!.tenders[0]!.id]);
+  await buyer.service.refresh();
+
+  const saved = JSON.parse(buyer.storage.text!);
+  const [{ copy, ...older }] = saved.data.requests;
+  assert.equal(copy.tenders.length, 1);
+  saved.data.requests = [older];
+  const file = await sealBackup("buyer", JSON.stringify(saved), "p");
+
+  // The first refresh adds the copy.
+  const elsewhere = open(BuyerService, stack, "");
+  await elsewhere.service.restoreBackup(file, "p", false);
+  await elsewhere.service.refresh();
+  assert.deepEqual(JSON.parse(elsewhere.storage.text!).data.requests, [{ ...older, copy }]);
+
+  // Restoring it here does not remove the copy, even without the platform.
+  const config = { ...stack.config, operator_url: "http://127.0.0.1:9" };
+  const later = open(BuyerService, stack, "", { storage: buyer.storage, config, now: () => copy.expiresAt + RETENTION });
+  await later.service.load();
+  await later.service.restoreBackup(file, "p", false);
+  assert.deepEqual(later.service.state().past, [copy]);
+});
+
+test("a copy that could not be saved is saved by a later refresh", async () => {
+  const buyer = await signedIn(BuyerService, stack, "full-disk@example.com");
+  const seller = await signedIn(SellerService, stack, "full-disk-seller@example.com");
+  const id = await buyer.service.publish(DRAFT);
+  await seller.service.submit({ requestId: id, price: "1", currency: "TWD", message: "m" });
+  await buyer.service.refresh();
+  const { save } = buyer.storage;
+  buyer.storage.save = async () => {
+    throw new Error("disk full");
+  };
+  await buyer.service.award(id, [buyer.service.state().requests[0]!.tenders[0]!.id]);
+  await buyer.service.refresh();
+  assert.equal(buyer.service.state().problem, "storage");
+  buyer.storage.save = save;
+  await buyer.service.refresh();
+  assert.equal(buyer.service.state().problem, null);
+  assert.equal(JSON.parse(buyer.storage.text!).data.requests[0].copy.tenders.length, 1);
+});
+
 test("data that this build cannot use is kept aside", async () => {
   const storage = new MemoryStorage();
   storage.text = "damaged";
@@ -278,7 +327,7 @@ test("without the platform, the last state stays and the problem is reported", a
   }
 });
 
-test("after the retention end the seller keeps the chosen tender", async () => {
+test("after the retention end both keep the chosen tender, and the buyer every request", async () => {
   const short = await startStack("6s");
   try {
     // A one day request made by a clock that is almost a day behind.
@@ -287,14 +336,16 @@ test("after the retention end the seller keeps the chosen tender", async () => {
     const seller = await signedIn(SellerService, short, "seller@example.com");
     const loser = await signedIn(SellerService, short, "loser@example.com");
     const id = await buyer.service.publish({ ...DRAFT, days: 1 });
+    await buyer.service.publish({ ...DRAFT, title: "Unanswered", days: 1 });
     for (const s of [seller, loser]) await s.service.submit({ requestId: id, price: "96000", currency: "TWD", message: "十個工作天" });
-    const { expiresAt } = buyer.service.state().requests[0]!;
+    const published = () => buyer.service.state().requests.find((r) => r.id === id)!;
+    const { expiresAt } = published();
     await sleep(expiresAt * 1000 - Date.now() + 200);
 
     const late = await signedIn(SellerService, short, "late@example.com");
     await assert.rejects(late.service.submit({ requestId: id, price: "1", currency: "TWD", message: "m" }), code("request_expired"));
     await buyer.service.refresh();
-    await buyer.service.award(id, [buyer.service.state().requests[0]!.tenders.find((t) => t.email === "seller@example.com")!.id]);
+    await buyer.service.award(id, [published().tenders.find((t) => t.email === "seller@example.com")!.id]);
     await until(seller.service, () => seller.service.state().chosen.length === 1);
 
     // The buyer app's own clock is behind, so give it the real time for this part.
@@ -302,6 +353,26 @@ test("after the retention end the seller keeps the chosen tender", async () => {
     await real.service.load();
     await until(real.service, () => real.service.state().requests.length === 0);
     assert.equal(real.service.state().problem, null);
+    const kept = real.service.state().past;
+    assert.deepEqual(new Set(kept.map((r) => r.title)), new Set([DRAFT.title, "Unanswered"]));
+    const chosenFrom = kept.find((r) => r.id === id)!;
+    assert.equal(chosenFrom.description, DRAFT.description);
+    // Not the tender of the other seller.
+    assert.deepEqual(chosenFrom.tenders.map((t) => [t.email, t.price, t.message]), [["seller@example.com", "96000", "十個工作天"]]);
+    assert.ok(!real.storage.text!.includes("loser@example.com"));
+
+    // A backup has them too, and the platform is not asked for them again.
+    const restored = open(BuyerService, short, "", { now: () => expiresAt + RETENTION });
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = () => assert.fail("a request was sent");
+    try {
+      await restored.service.restoreBackup(await real.service.exportBackup("p"), "p", false);
+      await restored.service.refresh();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal(restored.service.state().problem, null);
+    assert.deepEqual(restored.service.state().past, kept);
 
     await until(seller.service, () => seller.service.state().past.length === 1);
     const [past] = seller.service.state().past;
