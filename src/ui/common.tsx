@@ -160,6 +160,43 @@ export function Dialog({ children, className, labelledBy, onClose }: { children:
   );
 }
 
+const ICONS = {
+  search: "M19 11a8 8 0 1 1-16 0a8 8 0 1 1 16 0M21 21l-4.35-4.35",
+  refresh: "M23 4v6h-6M20.49 15a9 9 0 1 1-2.12-9.36L23 10",
+  check: "M20 6L9 17l-5-5",
+};
+
+export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
+  <svg className="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+    <path d={ICONS[name]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/** Does now what the app does every minute. The frame shows the problem when it fails. */
+export function RefreshButton({ bridge, problem }: { bridge: CommonBridge; problem: string | null }) {
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useCall();
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(false), 2000);
+    return () => clearTimeout(timer);
+  }, [done]);
+  const refresh = () =>
+    run(async () => {
+      setDone(false);
+      await unwrap(bridge.refresh());
+      setDone(true);
+    });
+  const succeeded = !busy && done && !problem && !error;
+  const label = busy ? "Refreshing" : succeeded ? "Refreshed" : "Refresh";
+  // Not disabled while busy, which would take the keyboard focus away.
+  return (
+    <button type="button" className="secondary icon-button refresh" aria-label={label} title={label} aria-busy={busy} onClick={() => !busy && void refresh()}>
+      <Icon name={succeeded ? "check" : "refresh"} />
+    </button>
+  );
+}
+
 // --- Frame ---
 
 export function Frame({ brand, email, problem, menu, backupOpen, onBackup, children }: {

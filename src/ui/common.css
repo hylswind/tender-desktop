@@ -102,6 +102,29 @@ select {
   cursor: default;
   filter: none;
 }
+.icon-button {
+  flex: none;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.refresh {
+  width: 36px;
+  min-height: 36px;
+}
+.refresh[aria-busy="true"] .icon {
+  animation: turn 1s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refresh[aria-busy="true"] .icon {
+    animation: none;
+  }
+}
 .full {
   width: 100%;
 }

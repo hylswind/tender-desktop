@@ -28,10 +28,17 @@ nav > .primary {
 .my-requests > * {
   flex: none;
 }
-.my-requests h2 {
-  padding-bottom: 0;
+.my-requests-title {
+  flex: none;
+  margin-bottom: -6px;
+  padding-left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.my-requests-title h2 {
   font-size: 16px;
-  color: var(--ink);
 }
 .my-requests h3 {
   margin: 0;

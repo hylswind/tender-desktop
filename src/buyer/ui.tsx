@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
-import { BackupPage, Dialog, Envelope, ErrorText, Frame, PAST_NOTE, start, TagPicker, Tags, toggled, unwrap, useCall, useCopy, Welcome } from "../ui/common.tsx";
+import { BackupPage, Dialog, Envelope, ErrorText, Frame, PAST_NOTE, RefreshButton, start, TagPicker, Tags, toggled, unwrap, useCall, useCopy, Welcome } from "../ui/common.tsx";
 import type { Brand } from "../ui/common.tsx";
 import { count, formatDate, formatPrice, formatTime, timeLeft } from "../ui/format.ts";
 import { isValidDescription, isValidTitle, MAX_DESCRIPTION, MAX_TITLE, TAG_GROUPS } from "../protocol/validate.ts";
@@ -59,8 +59,11 @@ function App({ state }: { state: BuyerState }) {
       <button type="button" className="primary full" onClick={() => setView({ page: "new" })}>
         New request
       </button>
-      <div className="nav-list my-requests">
+      <div className="my-requests-title">
         <h2>My requests</h2>
+        <RefreshButton bridge={bridge} problem={state.problem} />
+      </div>
+      <div className="nav-list my-requests">
         <MenuSection title="Choosing" requests={choosing} lines={(r) => [summary(r), `Choose by ${formatDate(r.expiresAt + RETENTION)}`]} {...menuProps} />
         <MenuSection title="Open for tenders" requests={open} lines={(r) => [summary(r), openTime(r)]} {...menuProps} />
         <MenuSection title="Past" requests={past} lines={(r) => [pastSummary(r)]} limit={PAST_SHOWN} {...menuProps} />

@@ -1,10 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { BackupPage, Envelope, ErrorText, Frame, start, TagPicker, Tags, toggled, unwrap, useCall, Welcome, PAST_NOTE, useCopy } from "../ui/common.tsx";
+import { BackupPage, Envelope, ErrorText, Frame, Icon, RefreshButton, start, TagPicker, Tags, toggled, unwrap, useCall, Welcome, PAST_NOTE, useCopy } from "../ui/common.tsx";
 import type { Brand } from "../ui/common.tsx";
 import { count, formatPrice, formatTime, parsePrice, timeLeft } from "../ui/format.ts";
 import { isValidMessage, isValidPrice, MAX_MESSAGE, TAG_GROUPS } from "../protocol/validate.ts";
 import { RETENTION } from "../shared.ts";
+import type { SearchQuery } from "../app/operator.ts";
 import type { SellerBridge } from "../shared.ts";
 import type { ChosenTender, MyTender, OpenRequest, SellerState } from "./service.ts";
 
@@ -37,7 +38,7 @@ type View = { page: "find"; open?: OpenRequest } | { page: "mine"; openId?: stri
 
 function App({ state }: { state: SellerState }) {
   const [view, setView] = useState<View>({ page: "find" });
-  const search = useSearch(!!state.email);
+  const search = useSearch();
   // Kept while the user looks at other pages. A sent tender can't be written again.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   useScrollMemory(view.page + ("open" in view && view.open ? view.open.id : "") + ("openId" in view ? view.openId : ""));
@@ -62,10 +63,7 @@ function App({ state }: { state: SellerState }) {
   );
   const menu = (
     <div className="nav-list">
-      {item("find", "Find requests", () => {
-        setView({ page: "find" });
-        search.reload();
-      })}
+      {item("find", "Find requests", () => setView({ page: "find" }))}
       {item("mine", "My tenders", () => setView({ page: "mine" }))}
     </div>
   );
@@ -135,51 +133,56 @@ function useScrollMemory(page: string): void {
 
 type Search = ReturnType<typeof useSearch>;
 
-function useSearch(signedIn: boolean) {
+/** The words and tags that the user edits, and the results of the last search that was sent. */
+function useSearch() {
   const [text, setText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [version, setVersion] = useState(0);
-  const [found, setFound] = useState<OpenRequest[] | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [results, setResults] = useState<{ query: SearchQuery; found: OpenRequest[]; cursor: string | null } | null>(null);
   const { busy, error, run } = useCall();
-  const newest = useRef(0);
 
-  const load = (after: string | null) => {
-    const number = ++newest.current;
-    return run(async () => {
-      const answer = await unwrap(bridge.search({ text, tags, ...(after && { cursor: after }) }));
-      if (number !== newest.current) return; // The search has changed since.
-      setFound((before) => {
-        const kept = after ? (before ?? []) : [];
-        return [...kept, ...answer.requests.filter((r) => !kept.some((k) => k.id === r.id))];
-      });
-      setCursor(answer.nextCursor);
+  const search = () =>
+    run(async () => {
+      const query = { text, tags };
+      const answer = await unwrap(bridge.search(query));
+      setResults({ query, found: answer.requests, cursor: answer.nextCursor });
     });
-  };
-  useEffect(() => {
-    if (!signedIn) return;
-    const timer = setTimeout(() => void load(null), found ? 300 : 0);
-    return () => clearTimeout(timer);
-  }, [signedIn, text, tags, version]);
-
-  return { text, setText, tags, setTags, found, more: cursor ? () => void load(cursor) : null, busy, error, reload: () => setVersion((v) => v + 1) };
+  const more = () =>
+    run(async () => {
+      const { query, found, cursor } = results!;
+      const answer = await unwrap(bridge.search({ ...query, cursor: cursor! }));
+      const added = answer.requests.filter((r) => !found.some((f) => f.id === r.id));
+      setResults({ query, found: [...found, ...added], cursor: answer.nextCursor });
+    });
+  return { text, setText, tags, setTags, results, search, more, busy, error };
 }
 
 function FindPage({ search, onOpen }: { search: Search; onOpen(request: OpenRequest): void }) {
-  const { text, setText, tags, setTags, found, more, busy, error } = search;
+  const { text, setText, tags, setTags, results, more, busy, error } = search;
   const [choosing, setChoosing] = useState(false);
   const pick = (tag: string) => setTags(toggled(tags, tag));
   return (
     <>
-      <header className="find-header">
+      <form
+        role="search"
+        className="find-header"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void search.search();
+        }}
+      >
         <h1>Find requests</h1>
-        <input
-          type="search"
-          aria-label="Search titles and descriptions"
-          placeholder="Search titles and descriptions"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
+        <div className="find-words">
+          <input
+            type="search"
+            aria-label="Search titles and descriptions"
+            placeholder="Search titles and descriptions"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <button type="submit" className="primary icon-button" aria-label="Search" title="Search" disabled={busy}>
+            <Icon name="search" />
+          </button>
+        </div>
         <div className="find-tags">
           {tags.map((tag) => (
             <button key={tag} type="button" className="active-tag" aria-label={`Remove tag ${tag}`} onClick={() => pick(tag)}>
@@ -199,15 +202,16 @@ function FindPage({ search, onOpen }: { search: Search; onOpen(request: OpenRequ
             <TagPicker groups={TAG_GROUPS} picked={tags} onPick={pick} />
           </div>
         )}
-      </header>
+      </form>
       <section aria-label="Search results" className="results">
         <ErrorText code={error} />
-        {found && (
+        {!results && !error && <p className="empty">{busy ? "Searching" : "Enter words or pick tags, then search. Leave both empty to list all requests."}</p>}
+        {results && (
           <>
             <div className="results-title">
-              {more ? `First ${count(found.length, "request")}` : count(found.length, "request")}, newest first
+              {results.cursor ? `First ${count(results.found.length, "request")}` : count(results.found.length, "request")}, newest first
             </div>
-            {found.map((r) => (
+            {results.found.map((r) => (
               <article key={r.id} className="result opens">
                 <div className="result-text">
                   <button type="button" className="open" onClick={() => onOpen(r)}>
@@ -222,13 +226,13 @@ function FindPage({ search, onOpen }: { search: Search; onOpen(request: OpenRequ
                 </div>
               </article>
             ))}
-            {!found.length && !more && (
+            {!results.found.length && !results.cursor && (
               <p className="empty">
-                {text.trim() || tags.length ? "No matching requests. Try fewer words or add more tags." : "No requests accept tenders right now."}
+                {results.query.text.trim() || results.query.tags.length ? "No matching requests. Try fewer words or add more tags." : "No requests accept tenders right now."}
               </p>
             )}
-            {more && (
-              <button type="button" className="secondary more" disabled={busy} onClick={more}>
+            {results.cursor && (
+              <button type="button" className="secondary more" disabled={busy} onClick={() => void more()}>
                 Show more
               </button>
             )}
@@ -420,7 +424,10 @@ function MinePage({ state, onOpen }: { state: SellerState; onOpen(id: string): v
     );
   return (
     <div className="page mine-page">
-      <h1>My tenders</h1>
+      <div className="mine-heading">
+        <h1>My tenders</h1>
+        <RefreshButton bridge={bridge} problem={state.problem} />
+      </div>
       {list("Chosen", chosen)}
       {list("Waiting for buyer", waiting)}
       {list("Past", past, PAST_NOTE)}

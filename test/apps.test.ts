@@ -72,6 +72,7 @@ async function publish(buyer: App, title: string, description: string, tags: str
 
 async function submit(seller: App, title: string, currency: string, price: string, message: string) {
   await button(seller, "Find requests").click();
+  await button(seller, "Search").click();
   await button(seller, title).click();
   await seller.page.getByLabel("Currency").selectOption(currency);
   await seller.page.getByLabel("Price").fill(price);
@@ -81,6 +82,13 @@ async function submit(seller: App, title: string, currency: string, price: strin
 }
 
 /** Reads the newest data without waiting for the next minute. */
+async function refresh(app: App) {
+  await button(app, "Refresh").click();
+  await button(app, "Refreshed").waitFor();
+  await button(app, "Refresh").waitFor();
+}
+
+/** Closes the app and starts it again with the same data. */
 async function reload(app: App, id: AppId, email: string): Promise<App> {
   await app.close();
   return launch(id, email, app.data);
@@ -147,22 +155,32 @@ appTest("a buyer and sellers use both apps from sign-in to the buyer's email", a
   await buyer.page.getByRole("heading", { name: TITLE }).waitFor();
   assert.equal(stack.sql("SELECT count(*) FROM requests").trim(), "2");
 
-  let seller = await launch("seller", "studio@marrow.example");
+  const seller = await launch("seller", "studio@marrow.example");
   await seller.page.getByRole("heading", { name: "Only the buyer can read your price" }).waitFor();
   await seller.shoot("seller-sign-in");
   await button(seller, "Sign in with Google").click();
+  // Nothing is searched before the seller asks for it.
+  await seller.page.getByText("Enter words or pick tags, then search.").waitFor();
+  await seller.shoot("seller-find-empty");
+  await button(seller, "Search").click();
   await seller.page.getByText("2 requests, newest first").waitFor();
   await button(seller, "Choose tags").click();
   await button(seller, "Software development").click();
+  await seller.page.waitForTimeout(1000);
+  await seller.page.getByText("2 requests, newest first").waitFor();
+  await button(seller, "Search").click();
   await seller.page.getByText("1 request, newest first").waitFor();
   await seller.shoot("seller-find-tags");
   await button(seller, "Hide tags").click();
   await seller.page.getByRole("searchbox").fill("articles ranking");
+  await seller.page.getByRole("searchbox").press("Enter");
   await seller.page.getByText("1 request, newest first").waitFor();
   await seller.shoot("seller-find");
   await seller.page.getByRole("searchbox").fill("nothing like this");
+  await button(seller, "Search").click();
   await seller.page.getByText("No matching requests.").waitFor();
   await seller.page.getByRole("searchbox").fill("");
+  await button(seller, "Search").click();
   await button(seller, TITLE).click();
   await seller.page.getByLabel("Price").fill("four");
   await button(seller, "Submit tender").click();
@@ -181,7 +199,7 @@ appTest("a buyer and sellers use both apps from sign-in to the buyer's email", a
   await submit(other, TITLE, "USD", "14,200", "Eight weeks in three deliveries, each paid after you accept it. Includes an accessibility report.");
   await submit(other, "Office move and disposal", "TWD", "60000", "Two days, including disposal.");
 
-  buyer = await reload(buyer, "buyer", "lin@northpier.example");
+  await refresh(buyer);
   await buyer.page.getByRole("heading", { name: "2 tenders" }).waitFor();
   await buyer.page.getByText("TWD 480,000").waitFor();
   for (const box of await buyer.page.getByRole("checkbox").all()) await box.check();
@@ -210,8 +228,9 @@ appTest("a buyer and sellers use both apps from sign-in to the buyer's email", a
   await button(buyer, "Open for tenders (1)").click();
   assert.equal(await button(buyer, new RegExp(`^${TITLE}`)).isVisible(), false);
 
-  seller = await reload(seller, "seller", "studio@marrow.example");
   await button(seller, "My tenders").click();
+  await seller.page.getByRole("heading", { name: "Waiting for buyer (1)" }).waitFor();
+  await refresh(seller);
   await seller.page.getByRole("heading", { name: "Chosen (1)" }).waitFor();
   await seller.page.getByText("lin@northpier.example").waitFor();
   await seller.shoot("seller-mine-chosen");
