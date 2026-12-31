@@ -15,10 +15,9 @@ This repository holds two Electron programs for Windows, written in TypeScript a
 | Requestack Buyer | Posts requests, reads the tenders received and chooses one or more |
 | Requestack Seller | Finds requests, submits one tender for each with the same keys and sees the buyer's email once chosen |
 
-The apps do all encryption, decryption and signature checks themselves. They talk to two parties only:
+The apps do all encryption, decryption and signature checks themselves. They connect only to the [operator service](https://github.com/hylswind/tender-operator), through its [HTTP API](https://github.com/hylswind/tender-operator/blob/main/docs/API.md). It forwards sealed calls to the [enclave service](https://github.com/hylswind/tender-enclave), which defines the [data formats](https://github.com/hylswind/tender-enclave/blob/main/protocol/PROTOCOL.md).
 
-- The [operator service](https://github.com/hylswind/tender-operator), through its [HTTP API](https://github.com/hylswind/tender-operator/blob/main/docs/API.md). It forwards sealed calls to the [enclave service](https://github.com/hylswind/tender-enclave), which defines the [data formats](https://github.com/hylswind/tender-enclave/blob/main/protocol/PROTOCOL.md).
-- Google, to sign in. The ID token goes to the enclave service only, inside a sealed call.
+To sign in, an app opens Google in the browser and receives an authorization code. The code goes to the enclave service only, inside a sealed call. The enclave service exchanges it for an ID token with the email, so the apps hold no client secret.
 
 > [!NOTE]
 > This is a proof of concept. The post-quantum cryptography comes from [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum), which has not been independently audited. The programs are not code-signed, so Windows can show a warning when they first start.
@@ -31,7 +30,6 @@ You need Node.js 22.18 or later. Write a configuration file, which is built into
 {
   "operator_url": "http://127.0.0.1:8080",
   "google_client_id": "<client ID>",
-  "google_client_secret": "<client secret>",
   "enclave_public_keys": { "kem_public_key": "<base64url>", "signing_public_key": "<base64url>" }
 }
 ```
@@ -39,8 +37,7 @@ You need Node.js 22.18 or later. Write a configuration file, which is built into
 | Setting | Value |
 | --- | --- |
 | `operator_url` | Address of the operator service, without a path. It must use HTTPS unless it is a local address |
-| `google_client_id` | ID of a Google OAuth client of type Desktop app. The enclave service must use the same one |
-| `google_client_secret` | Optional. The secret that Google shows for that client. Google can refuse the sign-in without it |
+| `google_client_id` | ID of a Google OAuth client of type Desktop app. The enclave service must use the same one, and only it needs the client secret |
 | `enclave_public_keys` | Content of the public key file that the enclave service writes |
 
 Then build:
