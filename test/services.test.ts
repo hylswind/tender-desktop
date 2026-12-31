@@ -25,6 +25,10 @@ class MemoryStorage implements Storage {
     this.aside.push(this.text!);
     this.text = null;
   };
+  clear = async () => {
+    this.text = null;
+    this.aside = [];
+  };
 }
 
 const running: { stop(): void }[] = [];
@@ -234,6 +238,82 @@ test("data that this build cannot use is kept aside", async () => {
   await service.load();
   assert.equal(service.state().email, null);
   assert.deepEqual(storage.aside, ["damaged"]);
+});
+
+test("signing out deletes the data, and the next sign-in is a new buyer", async () => {
+  const { service, storage } = await signedIn(BuyerService, stack, "leaving@example.com");
+  const id = await service.publish(DRAFT);
+  const file = await service.exportBackup("p");
+  const { signing_seed } = JSON.parse(storage.text!);
+
+  // While the data can't be deleted, the user stays signed in and keeps it.
+  const { clear } = storage;
+  storage.clear = async () => {
+    throw new Error("file in use");
+  };
+  await assert.rejects(service.signOut(), code("sign_out_failed"));
+  assert.equal(service.state().email, "leaving@example.com");
+  storage.clear = clear;
+
+  // A refresh and a save that are still running do not bring the data back.
+  const { save } = storage;
+  storage.save = async (text) => {
+    await sleep(50);
+    await save(text);
+  };
+  const publishing = service.publish({ ...DRAFT, title: "Still being sent" }).catch(() => {});
+  const refreshing = service.refresh();
+  await service.signOut();
+  await Promise.all([publishing, refreshing]);
+  storage.save = save;
+  assert.equal(storage.text, null);
+  assert.deepEqual(service.state(), { email: null, problem: null, loaded: false, requests: [], past: [] });
+  await assert.rejects(service.signOut(), code("signed_out"));
+
+  await service.signIn();
+  await service.refresh();
+  assert.equal(service.state().email, "leaving@example.com");
+  assert.deepEqual(service.state().requests, []);
+  assert.notEqual(JSON.parse(storage.text!).signing_seed, signing_seed);
+
+  assert.deepEqual(await service.restoreBackup(file, "p", false), { status: "other_keys", email: "leaving@example.com" });
+  await service.restoreBackup(file, "p", true);
+  await service.refresh();
+  assert.deepEqual(service.state().requests.map((r) => r.id), [id]);
+});
+
+test("a seller who signs in again is a new seller, and the buyer can choose both tenders", async () => {
+  const buyer = await signedIn(BuyerService, stack, "twice-buyer@example.com");
+  const { service: seller } = await signedIn(SellerService, stack, "twice@example.com");
+  const id = await buyer.service.publish(DRAFT);
+  const tender = { requestId: id, currency: "TWD", message: "m" };
+  await seller.submit({ ...tender, price: "100" });
+  const file = await seller.exportBackup("p");
+
+  await seller.signOut();
+  await seller.signIn();
+  await seller.refresh();
+  assert.deepEqual(seller.state().waiting, []);
+  await seller.submit({ ...tender, price: "90" });
+  assert.deepEqual(seller.state().waiting.map((t) => t.price), ["90"]);
+  await assert.rejects(seller.submit({ ...tender, price: "80" }), code("already_tendered"));
+
+  await buyer.service.refresh();
+  const received = () => buyer.service.state().requests[0]!.tenders;
+  assert.deepEqual(new Set(received().map((t) => `${t.email} ${t.price}`)), new Set(["twice@example.com 100", "twice@example.com 90"]));
+
+  // Choosing the older one shows only with the older keys.
+  await buyer.service.award(id, [received().find((t) => t.price === "100")!.id]);
+  await seller.refresh();
+  assert.deepEqual(seller.state().chosen, []);
+  const older = open(SellerService, stack, "");
+  await older.service.restoreBackup(file, "p", false);
+  await older.service.refresh();
+  assert.deepEqual(older.service.state().chosen.map((t) => [t.price, t.buyerEmail]), [["100", "twice-buyer@example.com"]]);
+
+  await buyer.service.award(id, [received().find((t) => t.price === "90")!.id]);
+  await seller.refresh();
+  assert.deepEqual(seller.state().chosen.map((t) => t.price), ["90"]);
 });
 
 test("a request whose answer was lost is not published twice", async () => {

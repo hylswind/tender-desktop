@@ -13,7 +13,7 @@ This repository holds two Electron programs for Windows, written in TypeScript a
 | App | What the user does |
 | --- | --- |
 | Requestack Buyer | Posts requests, reads the tenders received and chooses one or more |
-| Requestack Seller | Finds requests, submits one tender for each and sees the buyer's email once chosen |
+| Requestack Seller | Finds requests, submits one tender for each with the same keys and sees the buyer's email once chosen |
 
 The apps do all encryption, decryption and signature checks themselves. They talk to two parties only:
 
@@ -71,6 +71,8 @@ Each app keeps its keys, its certificate and its own list in one file, `data.bin
 
 > [!WARNING]
 > A backup holds only what existed when it was made. Export again after you publish a request, choose a tender or are chosen.
+
+**Sign out** deletes this data after a warning, and the next sign-in makes new keys. To the platform that is a new user, even with the same Google account: a buyer no longer finds earlier requests, and a seller no longer sees earlier tenders but can submit again on the same requests. Restoring a backup brings the earlier identity back.
 
 ## Files
 

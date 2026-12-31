@@ -2,7 +2,7 @@
 // services. See test/stack.ts for what it needs. With SCREENSHOTS set to a
 // directory, it saves a picture of each screen there.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -313,6 +313,67 @@ appTest("a buyer and sellers use both apps from sign-in to the buyer's email", a
   await button(third, "Replace data").click();
   await third.page.getByText("Your data was restored.").waitFor();
   await third.page.getByText("lin@northpier.example").waitFor();
+});
+
+appTest("signing out deletes the data and leaves nothing on the screens", async () => {
+  const title = "Translate a product manual";
+  const dataFiles = (app: App) => readdirSync(app.data).filter((file) => file.startsWith("data"));
+  const signOut = async (app: App) => {
+    await button(app, "Sign out").click();
+    await button(app, "Sign out and delete").click();
+    await button(app, "Sign in with Google").waitFor();
+    assert.deepEqual(dataFiles(app), []);
+  };
+
+  const buyer = await launch("buyer", "mei@harbor.example");
+  await button(buyer, "Sign in with Google").click();
+  await publish(buyer, title, "About 120 pages from English to Japanese.", ["Other"], 10);
+  await button(buyer, "Review and publish").click();
+  await button(buyer, "Publish request").click();
+  await buyer.page.getByRole("heading", { name: title }).waitFor();
+  await button(buyer, "New request").click();
+  await buyer.page.getByLabel("Title").fill("An unfinished draft");
+
+  const seller = await launch("seller", "words@inkwell.example");
+  await button(seller, "Sign in with Google").click();
+  await submit(seller, title, "TWD", "90000", "Four weeks.");
+  await button(seller, "Find requests").click();
+  await seller.page.getByRole("searchbox").fill("manual");
+  await button(seller, "Search").click();
+  await seller.page.getByText("1 request, newest first").waitFor();
+
+  await button(seller, "Sign out").click();
+  await seller.page.getByRole("heading", { name: "Sign out and delete the data on this computer?" }).waitFor();
+  await seller.shoot("seller-sign-out");
+  await button(seller, "Back up first").click();
+  await seller.page.getByRole("heading", { name: "Backup and restore" }).waitFor();
+  assert.deepEqual(dataFiles(seller), ["data.bin"]);
+  writeFileSync(join(seller.data, "data-1.old"), "set aside earlier");
+  writeFileSync(join(seller.data, "data.bin.new"), "left by a crash");
+  await signOut(seller);
+
+  // The new seller starts empty and can answer the same request.
+  await button(seller, "Sign in with Google").click();
+  await seller.page.getByText("Enter words or pick tags, then search.").waitFor();
+  assert.equal(await seller.page.getByRole("searchbox").inputValue(), "");
+  await button(seller, "My tenders").click();
+  await seller.page.getByText("You haven’t submitted a tender yet.").waitFor();
+  await submit(seller, title, "TWD", "85000", "Three weeks.");
+
+  await button(buyer, new RegExp(`^${title}`)).click();
+  await refresh(buyer);
+  await buyer.page.getByRole("heading", { name: "2 tenders" }).waitFor();
+  assert.equal(await buyer.page.getByRole("article").filter({ hasText: "words@inkwell.example" }).count(), 2);
+  for (const box of await buyer.page.getByRole("checkbox").all()) await box.check();
+  await buyer.shoot("buyer-same-seller");
+  await button(buyer, "Sign out").click();
+  await buyer.page.getByText("you can’t get back your 1 request").waitFor();
+  await buyer.shoot("buyer-sign-out");
+  await button(buyer, "Go back").click();
+  await signOut(buyer);
+  await button(buyer, "Sign in with Google").click();
+  await buyer.page.getByText("No requests yet").waitFor();
+  assert.equal(await buyer.page.getByLabel("Title").inputValue(), "");
 });
 
 // Skipped on a personal Windows computer, where it would use the data of an installed app.

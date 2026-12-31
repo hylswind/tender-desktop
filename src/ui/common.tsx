@@ -35,14 +35,15 @@ export function useCall() {
 }
 
 /** Mounts the app and gives it the newest state from the main process. */
-export function start<State>(bridge: { getState(): Promise<State>; onState(listener: (state: State) => void): void }, App: (props: { state: State }) => ReactNode): void {
+export function start<State extends AccountState>(bridge: { getState(): Promise<State>; onState(listener: (state: State) => void): void }, App: (props: { state: State }) => ReactNode): void {
   function Root() {
     const [state, setState] = useState<State | null>(null);
     useEffect(() => {
       bridge.onState(setState);
       void bridge.getState().then((first) => setState((current) => current ?? first));
     }, []);
-    return state && <App state={state} />;
+    // Signing out leaves nothing of the user on the screens, such as drafts and search results.
+    return state && <App key={state.email ? "user" : "nobody"} state={state} />;
   }
   createRoot(document.getElementById("root")!).render(<Root />);
 }
@@ -199,15 +200,46 @@ export function RefreshButton({ bridge, problem }: { bridge: CommonBridge; probl
 
 // --- Frame ---
 
-export function Frame({ brand, email, problem, menu, backupOpen, onBackup, children }: {
+/** Asks before it deletes the user's keys and data. */
+function SignOutDialog({ bridge, consequences, onBackup, onClose }: { bridge: CommonBridge; consequences: ReactNode; onBackup(): void; onClose(): void }) {
+  const id = useId();
+  const { busy, error, run } = useCall();
+  return (
+    <Dialog className="dialog narrow" labelledBy={id} onClose={() => !busy && onClose()}>
+      <h2 id={id}>Sign out and delete the data on this computer?</h2>
+      <p>
+        This deletes your keys and everything this app saved here. The next sign-in makes new keys, <strong>even with the same Google account</strong>.
+      </p>
+      {consequences}
+      <ErrorText code={error} />
+      <div className="dialog-actions">
+        <button type="button" className="secondary" disabled={busy} onClick={onClose}>
+          Go back
+        </button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => void run(() => unwrap(bridge.signOut()))}>
+          Sign out and delete
+        </button>
+        <button type="button" className="primary" disabled={busy} onClick={onBackup}>
+          Back up first
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function Frame({ bridge, brand, email, problem, menu, backupOpen, onBackup, signOutConsequences, children }: {
+  bridge: CommonBridge;
   brand: Brand;
   email: string;
   problem: string | null;
   menu: ReactNode;
   backupOpen: boolean;
   onBackup(): void;
+  /** What the user loses by signing out without a backup. */
+  signOutConsequences: ReactNode;
   children: ReactNode;
 }) {
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <div className="frame">
       <nav aria-label="Main menu">
@@ -216,6 +248,9 @@ export function Frame({ brand, email, problem, menu, backupOpen, onBackup, child
         <div className="nav-end">
           <button type="button" className="nav-item light" aria-current={backupOpen ? "page" : undefined} onClick={onBackup}>
             Backup and restore
+          </button>
+          <button type="button" className="nav-item light" onClick={() => setSigningOut(true)}>
+            Sign out
           </button>
           <div className="nav-email">{email}</div>
         </div>
@@ -228,6 +263,17 @@ export function Frame({ brand, email, problem, menu, backupOpen, onBackup, child
         )}
         {children}
       </main>
+      {signingOut && (
+        <SignOutDialog
+          bridge={bridge}
+          consequences={signOutConsequences}
+          onBackup={() => {
+            setSigningOut(false);
+            onBackup();
+          }}
+          onClose={() => setSigningOut(false)}
+        />
+      )}
     </div>
   );
 }
@@ -285,7 +331,7 @@ export function Welcome({ bridge, brand, title, text }: { bridge: CommonBridge; 
         )}
         <ErrorText code={error === "sign_in_cancelled" ? null : error} />
       </div>
-      <p className="muted small">You sign in through your browser, once on this computer.</p>
+      <p className="muted small">You sign in through your browser and stay signed in on this computer until you sign out.</p>
     </Cover>
   );
 }

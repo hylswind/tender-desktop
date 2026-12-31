@@ -26,6 +26,7 @@ const MESSAGES: Record<string, string> = {
   submit_unsure: "This app couldn’t confirm that your tender arrived. Check My tenders before you submit it again.",
 
   storage: "This app couldn’t save its data on this computer. Check the free disk space and try again.",
+  sign_out_failed: "This app couldn’t delete its data on this computer, so you are still signed in. Close other programs that use its files and try again.",
   write_failed: "The file couldn’t be saved there. Choose another folder and try again.",
   read_failed: "The file couldn’t be read. Choose it again.",
   bad_backup: "This isn’t a backup file from this app, or it is damaged. Nothing was restored.",

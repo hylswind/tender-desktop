@@ -72,7 +72,24 @@ function App({ state }: { state: BuyerState }) {
     </>
   );
   return (
-    <Frame brand={brand} email={email} problem={state.problem} menu={menu} backupOpen={page === "backup"} onBackup={() => setView({ page: "backup" })}>
+    <Frame
+      bridge={bridge}
+      brand={brand}
+      email={email}
+      problem={state.problem}
+      menu={menu}
+      backupOpen={page === "backup"}
+      onBackup={() => setView({ page: "backup" })}
+      signOutConsequences={
+        <>
+          <p>
+            <strong>Without a backup file, you can’t get back {total ? `your ${count(total, "request")}` : "your requests"}</strong>, the tenders you received or
+            the emails of the sellers you chose. Your open requests stay on the platform, but you can no longer read or choose their tenders.
+          </p>
+          <p>An older backup file doesn’t include what you published or chose after you exported it.</p>
+        </>
+      }
+    >
       {request && (past.includes(request) ? <PastPage key={request.id} request={request} /> : <RequestPage key={request.id} request={request} email={email} />)}
       {page === "backup" && (
         <BackupPage
