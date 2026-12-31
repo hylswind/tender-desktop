@@ -12,8 +12,8 @@ This repository holds two Electron programs for Windows, written in TypeScript a
 
 | App | What the user does |
 | --- | --- |
-| Sealed Tender Buyer | Posts requests, reads the tenders received and chooses one or more |
-| Sealed Tender Seller | Finds requests, submits one tender for each and sees the buyer's email once chosen |
+| Requestack Buyer | Posts requests, reads the tenders received and chooses one or more |
+| Requestack Seller | Finds requests, submits one tender for each and sees the buyer's email once chosen |
 
 The apps do all encryption, decryption and signature checks themselves. They talk to two parties only:
 
@@ -50,7 +50,7 @@ npm ci
 npm run package -- config.json
 ```
 
-This writes `sealed-tender-buyer-windows-x64.zip` and `sealed-tender-seller-windows-x64.zip` to `dist`. There is no installer: unpack a zip file and run the `.exe` in it.
+This writes `requestack-buyer-windows-x64.zip` and `requestack-seller-windows-x64.zip` to `dist`. There is no installer: unpack a zip file and run the `.exe` in it.
 
 > [!IMPORTANT]
 > Keep the configuration file out of the repository. An app cannot change its configuration when it runs, so build again when the address or the keys change.
@@ -60,7 +60,7 @@ This writes `sealed-tender-buyer-windows-x64.zip` and `sealed-tender-seller-wind
 
 ## Local data and backups
 
-Each app keeps its keys, its certificate and its own list in one file, `data.bin`, in `%APPDATA%\Sealed Tender Buyer` or `%APPDATA%\Sealed Tender Seller`. The file is encrypted for the Windows user. Replacing the program folder with a newer version does not touch it.
+Each app keeps its keys, its certificate and its own list in one file, `data.bin`, in `%APPDATA%\Requestack Buyer` or `%APPDATA%\Requestack Seller`. The file is encrypted for the Windows user. Replacing the program folder with a newer version does not touch it.
 
 | App | What its list holds |
 | --- | --- |
