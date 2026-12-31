@@ -43,6 +43,8 @@ for (const id of ids) {
   test(`the packaged ${id} app has no test sign-in and runs only its own code`, async () => {
     const code = readFileSync(join(programFolder(id), "resources", "app.asar"), "latin1");
     assert.ok(code.includes("https://accounts.google.com/o/oauth2/v2/auth"));
+    // Only the enclave service exchanges the code and has the secret.
+    assert.ok(!code.includes("oauth2.googleapis.com") && !code.includes("client_secret"));
     assert.ok(!code.includes("TEST_EMAIL") && !code.includes("TEST_ENCLAVE_URL"));
 
     const fuses = await getCurrentFuseWire(join(programFolder(id), `${APPS[id]}.exe`));

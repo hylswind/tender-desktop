@@ -1,5 +1,5 @@
-// Client of the operator service, the only server besides Google that an app
-// talks to. The API is specified in docs/API.md of the tender-operator repository.
+// Client of the operator service, the only server that an app talks to. The API is
+// specified in docs/API.md of the tender-operator repository.
 import * as p from "../protocol/index.ts";
 import { AppError } from "./errors.ts";
 

@@ -8,8 +8,8 @@ const MESSAGES: Record<string, string> = {
   unauthorized: "The platform didn’t accept your sign-in certificate.",
 
   sign_in_cancelled: "Sign-in was cancelled.",
-  google_unreachable: "Can’t reach Google. Check your internet connection and try again.",
-  google_refused: "Google didn’t complete the sign-in. Try again.",
+  google_unavailable: "The platform can’t complete Google sign-ins right now. Try again later.",
+  bad_code: "Google didn’t complete the sign-in. Try again.",
   bad_id_token: "The platform couldn’t confirm your Google account. Try again.",
 
   publish_unsure: "This app couldn’t confirm that your request was published. Select “Publish request” again. It won’t be published twice.",

@@ -42,7 +42,9 @@ const out = {
     exported: enc(hpke.exportSecret("tender/v1/test export", 48)),
   },
   calls: [
-    call("register", {}, p.sealRegister(kem, p.ROLE_BUYER, "header.payload.signature", buyer)),
+    call("register", {}, p.sealRegister(kem, p.ROLE_BUYER, {
+      code: "4/authorization-code", codeVerifier: "v".repeat(43), redirectUri: "http://127.0.0.1:50000",
+    }, buyer)),
     call("create_request", {}, p.sealSigned(kem, "create_request", {
       request_id: requestId, title: "Website redesign 網站改版 <&>", description: "Line 1\nLine 2 📄",
       tags: ["Software development", "Graphic and UI design"], expires_at: 1801209600,

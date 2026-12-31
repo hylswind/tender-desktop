@@ -42,8 +42,8 @@ for (let round = 1; round <= ROUNDS; round++) {
       const buyer = p.generateUserKeys();
       const seller = p.generateUserKeys();
       const register = async (role: p.Role, keys: p.UserKeys, email: string) => {
-        const token = await enclave.token(email, p.googleNonce(keys));
-        const { result } = await send("register", p.sealRegister(kem, role, token, keys));
+        const login = await enclave.signIn(email, p.googleNonce(keys));
+        const { result } = await send("register", p.sealRegister(kem, role, login, keys));
         const cert = p.decodeBytes(result.certificate);
         assert.equal(p.acceptCertificate(signing, cert, role, keys).email, email);
         return cert;

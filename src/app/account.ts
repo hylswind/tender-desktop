@@ -21,8 +21,8 @@ export interface Storage {
 export interface Deps {
   config: Config;
   storage: Storage;
-  /** Returns an ID token with this nonce. */
-  signIn(nonce: string, signal: AbortSignal): Promise<string>;
+  /** Returns a Google login whose ID token will have this nonce. */
+  signIn(nonce: string, signal: AbortSignal): Promise<p.GoogleLogin>;
   /** Unix seconds. */
   now?: () => number;
 }
@@ -140,8 +140,8 @@ export abstract class Account<Data> {
     this.#signIn?.abort();
     const attempt = (this.#signIn = new AbortController());
     const keys = p.generateUserKeys();
-    const idToken = await this.deps.signIn(p.googleNonce(keys), attempt.signal);
-    const call = p.sealRegister(this.kemKey, this.role, idToken, keys);
+    const login = await this.deps.signIn(p.googleNonce(keys), attempt.signal);
+    const call = p.sealRegister(this.kemKey, this.role, login, keys);
     const result = await this.operator.send("register", {}, call);
     const certificate = p.decodeBytes(result.certificate);
     const { email } = p.acceptCertificate(this.signingKey, certificate, this.role, keys);

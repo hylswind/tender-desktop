@@ -2,12 +2,13 @@
 // and operator services. See test/stack.ts for what it needs.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import type { Storage } from "../src/app/account.ts";
+import type { Deps, Storage } from "../src/app/account.ts";
 import { sealBackup } from "../src/app/backup.ts";
 import type { Config } from "../src/app/config.ts";
 import { BuyerService } from "../src/buyer/service.ts";
 import type { Draft } from "../src/buyer/service.ts";
 import { SellerService } from "../src/seller/service.ts";
+import * as p from "../src/protocol/index.ts";
 import { DAY, RETENTION } from "../src/shared.ts";
 import { startStack } from "./stack.ts";
 import type { Stack } from "./stack.ts";
@@ -37,13 +38,13 @@ function open<S extends BuyerService | SellerService>(
   Service: new (deps: ConstructorParameters<typeof BuyerService>[0]) => S,
   stack: Stack,
   email: string,
-  options: { storage?: MemoryStorage; now?: () => number; config?: Config } = {},
+  options: { storage?: MemoryStorage; now?: () => number; config?: Config; signIn?: Deps["signIn"] } = {},
 ) {
   const storage = options.storage ?? new MemoryStorage();
   const service = new Service({
     config: options.config ?? stack.config,
     storage,
-    signIn: (nonce) => stack.enclave.token(email, nonce),
+    signIn: options.signIn ?? ((nonce) => stack.enclave.signIn(email, nonce)),
     ...(options.now && { now: options.now }),
   });
   running.push(service);
@@ -363,6 +364,17 @@ test("a seller call has a login, a buyer call never has one", async () => {
     assert.ok(sent.some((c) => c.target === "/v1/sealed") && sent.every((c) => !c.login));
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+test("a Google login works only with the keys it was made for, and only once", async () => {
+  const other = p.googleNonce(p.generateUserKeys());
+  const used = await stack.enclave.signIn("login@example.com", other);
+  for (const expected of ["bad_id_token", "bad_code"]) {
+    const { service, storage } = open(BuyerService, stack, "", { signIn: async () => used });
+    await assert.rejects(service.signIn(), code(expected));
+    assert.equal(service.state().email, null);
+    assert.equal(storage.text, null);
   }
 });
 
