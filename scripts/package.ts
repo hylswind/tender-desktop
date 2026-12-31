@@ -50,7 +50,7 @@ async function packageApp(id: AppId): Promise<void> {
     [FuseV1Options.OnlyLoadAppFromAsar]: true,
   });
 
-  const zip = `sealed-tender-${id}-windows-x64.zip`;
+  const zip = `requestack-${id}-windows-x64.zip`;
   if (process.platform === "win32") {
     // The tar of Windows writes zip files. Another one can come first in PATH.
     const tar = join(process.env["SystemRoot"]!, "System32", "tar.exe");

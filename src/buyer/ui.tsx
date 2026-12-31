@@ -10,7 +10,7 @@ import type { BuyerState, Draft, MyRequest, ReceivedTender } from "./service.ts"
 const bridge = window.tender as BuyerBridge;
 
 const brand: Brand = {
-  name: "Sealed Tender Buyer",
+  name: "Requestack Buyer",
   patternSize: [16, 16],
   pattern: (
     <>

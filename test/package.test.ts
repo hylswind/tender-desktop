@@ -47,7 +47,7 @@ for (const id of ids) {
 
   test(`the unpacked ${id} zip file starts`, { skip: process.platform !== "win32" }, async () => {
     const unpacked = join(dir, id);
-    const zip = join(root, "dist", `sealed-tender-${id}-windows-x64.zip`);
+    const zip = join(root, "dist", `requestack-${id}-windows-x64.zip`);
     // Windows PowerShell cannot use the modules of a PowerShell 7 that started this test.
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"));
     const command = `$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '${zip}' -DestinationPath '${unpacked}'`;

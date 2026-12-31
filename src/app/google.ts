@@ -20,7 +20,7 @@ export interface GoogleOptions {
 }
 
 const PAGE = (text: string) =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><title>Sealed Tender</title>` +
+  `<!doctype html><html lang="en"><meta charset="utf-8"><title>Requestack</title>` +
   `<body style="font:18px/1.6 sans-serif;margin:15vh auto;max-width:30em;padding:0 24px"><p>${text}</p>`;
 
 /** Returns a Google ID token. Only the tests pass `endpoints`. */

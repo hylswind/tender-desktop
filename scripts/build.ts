@@ -7,8 +7,8 @@ import { checkConfig } from "../src/app/config.ts";
 import type { Config } from "../src/app/config.ts";
 
 export const APPS = {
-  buyer: "Sealed Tender Buyer",
-  seller: "Sealed Tender Seller",
+  buyer: "Requestack Buyer",
+  seller: "Requestack Seller",
 } as const;
 export type AppId = keyof typeof APPS;
 
@@ -48,5 +48,5 @@ export async function buildApp(id: AppId, config: Config, out: string, main = `s
   copyFileSync(join(root, "node_modules/@fontsource/archivo/LICENSE"), join(out, "fonts/LICENSE"));
   writeFileSync(join(out, "index.html"), readFileSync(join(root, "src/ui/index.html"), "utf8").replace("%NAME%", APPS[id]));
   const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  writeFileSync(join(out, "package.json"), JSON.stringify({ name: `sealed-tender-${id}`, productName: APPS[id], version, main: "main.cjs" }));
+  writeFileSync(join(out, "package.json"), JSON.stringify({ name: `requestack-${id}`, productName: APPS[id], version, main: "main.cjs" }));
 }

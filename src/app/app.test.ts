@@ -18,6 +18,7 @@ test("a backup opens only in its own app, with its passphrase and unchanged", as
   await assert.rejects(openBackup("seller", file, "correct horse"), code("bad_backup"));
   await assert.rejects(openBackup("buyer", "not a backup", "correct horse"), code("bad_backup"));
   const f = JSON.parse(file);
+  assert.equal(f.format, "sealed-tender-backup"); // Existing files have it.
   const flipped = (f.ciphertext[0] === "A" ? "B" : "A") + f.ciphertext.slice(1);
   await assert.rejects(openBackup("buyer", JSON.stringify({ ...f, ciphertext: flipped }), "correct horse"), code("wrong_passphrase"));
   await assert.rejects(openBackup("buyer", JSON.stringify({ ...f, app: "seller" }), "correct horse"), code("bad_backup"));
