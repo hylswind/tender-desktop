@@ -160,6 +160,29 @@ export function Dialog({ children, className, labelledBy, onClose }: { children:
   );
 }
 
+/** Does now what the app does every minute. The frame shows the problem when it fails. */
+export function RefreshButton({ bridge, problem }: { bridge: CommonBridge; problem: string | null }) {
+  const [done, setDone] = useState(false);
+  const { busy, error, run } = useCall();
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(false), 2000);
+    return () => clearTimeout(timer);
+  }, [done]);
+  const refresh = () =>
+    run(async () => {
+      setDone(false);
+      await unwrap(bridge.refresh());
+      setDone(true);
+    });
+  // Not disabled while busy, which would take the keyboard focus away.
+  return (
+    <button type="button" className="secondary refresh" aria-busy={busy} onClick={() => !busy && void refresh()}>
+      {busy ? "Refreshing" : done && !problem && !error ? "Refreshed" : "Refresh"}
+    </button>
+  );
+}
+
 // --- Frame ---
 
 export function Frame({ brand, email, problem, menu, backupOpen, onBackup, children }: {

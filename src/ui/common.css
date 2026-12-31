@@ -102,6 +102,13 @@ select {
   cursor: default;
   filter: none;
 }
+.refresh {
+  flex: none;
+  min-width: 104px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
 .full {
   width: 100%;
 }

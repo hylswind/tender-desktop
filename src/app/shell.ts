@@ -114,6 +114,7 @@ export function runApp<S extends Service>(options: AppOptions<S>): void {
         window?.focus();
       },
       cancelSignIn: async () => service.cancelSignIn(),
+      refresh: () => service.refresh(),
       async exportBackup(passphrase: string) {
         const file = await service.exportBackup(passphrase);
         const { filePath } = await dialog.showSaveDialog(window!, { defaultPath: options.backupName });

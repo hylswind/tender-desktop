@@ -49,6 +49,13 @@
   display: grid;
   gap: 14px;
 }
+.find-words {
+  display: flex;
+  gap: 10px;
+}
+.find-words button {
+  flex: none;
+}
 .find-header input[type="search"] {
   min-height: 50px;
   font-size: 18px;
@@ -233,8 +240,12 @@ dd.strong {
 .mine-page {
   gap: 36px;
 }
-.mine-page > h1 {
+.mine-heading {
   margin-bottom: -16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 .mine-page .list-title {
   display: flex;
