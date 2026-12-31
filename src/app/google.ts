@@ -1,18 +1,16 @@
 // Google login for a desktop app: the system browser, PKCE and a redirect to a
-// local port. The ID token goes to the enclave service only, which verifies it.
+// local port. The authorization code goes to the enclave service only, which holds
+// the client secret and gets the ID token from Google.
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { GoogleLogin } from "../protocol/index.ts";
 import { AppError } from "./errors.ts";
 
-const GOOGLE = {
-  authorization: "https://accounts.google.com/o/oauth2/v2/auth",
-  token: "https://oauth2.googleapis.com/token",
-};
+const AUTHORIZATION = "https://accounts.google.com/o/oauth2/v2/auth";
 
 export interface GoogleOptions {
   clientId: string;
-  clientSecret?: string | undefined;
   /** Ties the ID token to the user's keys. */
   nonce: string;
   openBrowser(url: string): Promise<void>;
@@ -23,8 +21,7 @@ const PAGE = (text: string) =>
   `<!doctype html><html lang="en"><meta charset="utf-8"><title>Requestack</title>` +
   `<body style="font:18px/1.6 sans-serif;margin:15vh auto;max-width:30em;padding:0 24px"><p>${text}</p>`;
 
-/** Returns a Google ID token. Only the tests pass `endpoints`. */
-export async function googleSignIn(o: GoogleOptions, endpoints = GOOGLE): Promise<string> {
+export async function googleSignIn(o: GoogleOptions): Promise<GoogleLogin> {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const server = createServer();
@@ -54,7 +51,7 @@ export async function googleSignIn(o: GoogleOptions, endpoints = GOOGLE): Promis
     });
     code.catch(() => {}); // It can fail while the browser is still opening.
 
-    const url = new URL(endpoints.authorization);
+    const url = new URL(AUTHORIZATION);
     url.search = new URLSearchParams({
       client_id: o.clientId,
       redirect_uri: redirect,
@@ -68,28 +65,7 @@ export async function googleSignIn(o: GoogleOptions, endpoints = GOOGLE): Promis
     }).toString();
     await o.openBrowser(url.href);
 
-    const form = new URLSearchParams({
-      client_id: o.clientId,
-      code: await code,
-      code_verifier: verifier,
-      grant_type: "authorization_code",
-      redirect_uri: redirect,
-    });
-    if (o.clientSecret) form.set("client_secret", o.clientSecret);
-    let token: unknown;
-    try {
-      const response = await fetch(endpoints.token, {
-        method: "POST",
-        body: form,
-        redirect: "error",
-        signal: AbortSignal.any([o.signal, AbortSignal.timeout(30_000)]),
-      });
-      token = ((await response.json()) as { id_token?: unknown }).id_token;
-    } catch (cause) {
-      throw new AppError(o.signal.aborted ? "sign_in_cancelled" : "google_unreachable", { cause });
-    }
-    if (typeof token !== "string") throw new AppError("google_refused");
-    return token;
+    return { code: await code, codeVerifier: verifier, redirectUri: redirect };
   } finally {
     server.close();
     server.closeAllConnections();

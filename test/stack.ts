@@ -14,10 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Config } from "../src/app/config.ts";
+import type { GoogleLogin } from "../src/protocol/index.ts";
+import { testSignIn } from "./test-login.ts";
 
 const SOURCES = {
-  "tender-enclave": { commit: "cf9190a429c826c854c748e433fbec373b6281c8", directory: process.env["TENDER_ENCLAVE_DIR"] },
-  "tender-operator": { commit: "a1cb39cfcdcbefb4e52a99ce969a426c816f78b2", directory: process.env["TENDER_OPERATOR_DIR"] },
+  "tender-enclave": { commit: "826ec384cf3cf1a0b58b095ccc84fd7597916fbb", directory: process.env["TENDER_ENCLAVE_DIR"] },
+  "tender-operator": { commit: "bddc717e2b766fe1289d127c4eae3d422926b8e3", directory: process.env["TENDER_OPERATOR_DIR"] },
 };
 
 /** Builds a Go program of another repository and returns its path. */
@@ -46,8 +48,7 @@ export interface Enclave {
   kem_public_key: string;
   signing_public_key: string;
   process: ChildProcess;
-  /** An ID token as Google would issue it. */
-  token(email: string, nonce: string): Promise<string>;
+  signIn(email: string, nonce: string): Promise<GoogleLogin>;
 }
 
 export async function startEnclave(program: string, ...args: string[]): Promise<Enclave> {
@@ -58,10 +59,7 @@ export async function startEnclave(program: string, ...args: string[]): Promise<
   return {
     ...hello,
     process: child,
-    async token(email, nonce) {
-      const response = await fetch(`${hello.url}/token`, { method: "POST", body: JSON.stringify({ email, nonce }) });
-      return ((await response.json()) as { id_token: string }).id_token;
-    },
+    signIn: (email, nonce) => testSignIn(hello.url, email, nonce),
   };
 }
 

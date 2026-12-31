@@ -4,10 +4,8 @@ import { decodeBytes } from "../protocol/index.ts";
 export interface Config {
   /** Origin of the operator service. */
   operator_url: string;
-  /** Google OAuth client of type Desktop app. */
+  /** Google OAuth client of type Desktop app. Only the enclave service has its secret. */
   google_client_id: string;
-  /** Google issues one for a Desktop app client and asks for it. It is not confidential in this client type. */
-  google_client_secret?: string;
   /** The public key file that the enclave service writes. */
   enclave_public_keys: { kem_public_key: string; signing_public_key: string };
 }
@@ -16,7 +14,7 @@ const isLocal = (host: string) => ["localhost", "127.0.0.1", "[::1]"].includes(h
 
 /** Throws when the build configuration is unusable. */
 export function checkConfig(config: Config): Config {
-  const known = ["operator_url", "google_client_id", "google_client_secret", "enclave_public_keys"];
+  const known = ["operator_url", "google_client_id", "enclave_public_keys"];
   for (const key of Object.keys(config)) if (!known.includes(key)) throw new Error(`unknown setting ${key}`);
 
   const url = new URL(config.operator_url);

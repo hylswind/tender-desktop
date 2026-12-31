@@ -208,11 +208,19 @@ function sealCall<T>(enclaveKemKey: Uint8Array, plaintext: Uint8Array): SealedCa
   return { sealed, openResponse: (r) => openResponse<T>(key, r) };
 }
 
+/** The result of a Google login, which only the enclave service can exchange for an ID token. */
+export interface GoogleLogin {
+  code: string;
+  /** The PKCE code verifier. */
+  codeVerifier: string;
+  redirectUri: string;
+}
+
 /** Throws when the call does not fit in 8192 bytes. */
 export function sealRegister(
   enclaveKemKey: Uint8Array,
   role: Role,
-  idToken: string,
+  login: GoogleLogin,
   keys: UserKeys,
 ): SealedCall<CallResults["register"]> {
   const inner = JSON.stringify({
@@ -220,7 +228,9 @@ export function sealRegister(
     call_id: newId(),
     params: {
       role,
-      id_token: idToken,
+      code: login.code,
+      code_verifier: login.codeVerifier,
+      redirect_uri: login.redirectUri,
       kem_public_key: encodeBytes(keys.kemPublicKey),
       signing_public_key: encodeBytes(keys.signingPublicKey),
     },

@@ -1,8 +1,6 @@
 // Tests of the parts that need no server of the platform.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { formatPrice, formatTime, parsePrice, timeLeft } from "../ui/format.ts";
 import { openBackup, sealBackup } from "./backup.ts";
@@ -28,71 +26,44 @@ test("a backup opens only in its own app, with its passphrase and unchanged", as
   assert.notEqual(again.nonce, f.nonce);
 });
 
-/** Plays Google: checks the authorization request, and at the token endpoint the code and the PKCE verifier. */
-async function fakeGoogle(answer: object) {
-  let challenge = "";
-  const forms: URLSearchParams[] = [];
-  const server = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const form = new URLSearchParams(body);
-    forms.push(form);
-    const valid = form.get("code") === "the code" && createHash("sha256").update(form.get("code_verifier")!).digest("base64url") === challenge;
-    response.end(JSON.stringify(valid ? answer : { error: "invalid_grant" }));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return {
-    endpoints: { authorization: "https://google.test/auth", token: `http://127.0.0.1:${(server.address() as AddressInfo).port}/token` },
-    forms,
-    /** What the browser does once the user agrees. */
-    async browse(address: string, reply: Record<string, string>) {
-      const query = new URL(address).searchParams;
-      challenge = query.get("code_challenge")!;
-      const redirect = new URL(query.get("redirect_uri")!);
-      assert.equal(redirect.hostname, "127.0.0.1");
-      const wrong = await fetch(`${redirect.origin}/?code=forged&state=wrong`);
-      assert.equal(wrong.status, 404);
-      const page = await fetch(`${redirect.origin}/?${new URLSearchParams({ state: query.get("state")!, ...reply })}`);
-      assert.equal(page.status, 200);
-      return query;
-    },
-    stop: () => server.close(),
-  };
+/** What the browser does once the user has answered. Returns the query of Google's page. */
+async function browse(address: string, reply: Record<string, string>) {
+  const query = new URL(address).searchParams;
+  const redirect = new URL(query.get("redirect_uri")!);
+  assert.equal(redirect.hostname, "127.0.0.1");
+  const wrong = await fetch(`${redirect.origin}/?code=forged&state=wrong`);
+  assert.equal(wrong.status, 404);
+  const page = await fetch(`${redirect.origin}/?${new URLSearchParams({ state: query.get("state")!, ...reply })}`);
+  assert.equal(page.status, 200);
+  return query;
 }
 
 test("Google sign-in uses PKCE, a state and the nonce", async () => {
-  const google = await fakeGoogle({ id_token: "the token" });
   let query: URLSearchParams | undefined;
-  const token = await googleSignIn(
-    {
-      clientId: "client",
-      clientSecret: "secret",
-      nonce: "the nonce",
-      signal: new AbortController().signal,
-      openBrowser: async (url) => {
-        query = await google.browse(url, { code: "the code" });
-      },
+  const login = await googleSignIn({
+    clientId: "client",
+    nonce: "the nonce",
+    signal: new AbortController().signal,
+    openBrowser: async (url) => {
+      assert.ok(url.startsWith("https://accounts.google.com/o/oauth2/v2/auth?"));
+      query = await browse(url, { code: "4/the code" });
     },
-    google.endpoints,
-  );
-  google.stop();
-  assert.equal(token, "the token");
+  });
+  assert.equal(login.code, "4/the code");
+  assert.equal(login.redirectUri, query!.get("redirect_uri"));
+  assert.equal(createHash("sha256").update(login.codeVerifier).digest("base64url"), query!.get("code_challenge"));
+  assert.equal(query!.get("code_challenge_method"), "S256");
+  assert.equal(query!.get("client_id"), "client");
   assert.equal(query!.get("nonce"), "the nonce");
   assert.equal(query!.get("scope"), "openid email");
-  assert.equal(query!.get("code_challenge_method"), "S256");
-  assert.equal(google.forms[0]!.get("client_secret"), "secret");
-  assert.equal(google.forms[0]!.get("redirect_uri"), query!.get("redirect_uri"));
 });
 
-test("Google sign-in reports a refusal, a cancellation and a bad answer", async () => {
-  const google = await fakeGoogle({ error: "invalid_client" });
+test("Google sign-in reports a refusal and a cancellation", async () => {
   const signIn = (openBrowser: (url: string) => Promise<unknown>, signal = new AbortController().signal) =>
-    googleSignIn({ clientId: "client", nonce: "n", signal, openBrowser: async (url) => void (await openBrowser(url)) }, google.endpoints);
-  await assert.rejects(signIn((url) => google.browse(url, { error: "access_denied" })), code("sign_in_cancelled"));
-  await assert.rejects(signIn((url) => google.browse(url, { code: "the code" })), code("google_refused"));
+    googleSignIn({ clientId: "client", nonce: "n", signal, openBrowser: async (url) => void (await openBrowser(url)) });
+  await assert.rejects(signIn((url) => browse(url, { error: "access_denied" })), code("sign_in_cancelled"));
   const abort = new AbortController();
   await assert.rejects(signIn(async () => abort.abort(), abort.signal), code("sign_in_cancelled"));
-  google.stop();
 });
 
 test("the build configuration is checked", () => {
@@ -109,7 +80,7 @@ test("the build configuration is checked", () => {
     { operator_url: "https://tender.example/api" },
     { google_client_id: "" },
     { enclave_public_keys: { kem_public_key: key(1), signing_public_key: key(1952) } },
-    { skip_google: true },
+    { google_client_secret: "secret" },
   ]) {
     assert.throws(() => checkConfig({ ...config, ...wrong }));
   }

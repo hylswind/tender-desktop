@@ -94,10 +94,11 @@ test("altered records are rejected", () => {
 
 test("the padded register call has a fixed size and never truncates", () => {
   const kem = dec(keys.enclave.kem_public_key);
-  const size = (role: p.Role, token: string) => p.sealRegister(kem, role, token, buyer).sealed.length;
-  assert.equal(size(p.ROLE_BUYER, "t"), 1088 + 1 + 8192 + 16);
-  assert.equal(size(p.ROLE_SELLER, "t".repeat(2000)), 1088 + 1 + 8192 + 16);
-  assert.throws(() => size(p.ROLE_BUYER, "t".repeat(8192)));
+  const login = (code: string) => ({ code, codeVerifier: "v".repeat(43), redirectUri: "http://127.0.0.1:50000" });
+  const size = (role: p.Role, code: string) => p.sealRegister(kem, role, login(code), buyer).sealed.length;
+  assert.equal(size(p.ROLE_BUYER, "c"), 1088 + 1 + 8192 + 16);
+  assert.equal(size(p.ROLE_SELLER, "c".repeat(512)), 1088 + 1 + 8192 + 16);
+  assert.throws(() => size(p.ROLE_BUYER, "c".repeat(8192)));
 });
 
 test("input rules match the shared cases", () => {

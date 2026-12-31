@@ -72,7 +72,7 @@ function fileStorage(name: string, directory: string): Storage {
 }
 
 export function runApp<S extends Service>(options: AppOptions<S>): void {
-  // Would turn off the check of Google's TLS certificate.
+  // Would turn off the check of the operator service's TLS certificate.
   delete process.env["NODE_TLS_REJECT_UNAUTHORIZED"];
   const directory = options.directory ?? join(app.getPath("appData"), options.name);
   app.setPath("userData", directory);
@@ -91,7 +91,6 @@ export function runApp<S extends Service>(options: AppOptions<S>): void {
   const signInWithGoogle: Deps["signIn"] = (nonce, signal) =>
     googleSignIn({
       clientId: __CONFIG__.google_client_id,
-      clientSecret: __CONFIG__.google_client_secret,
       nonce,
       signal,
       openBrowser: (url) => shell.openExternal(url),
