@@ -100,6 +100,15 @@ function Logo({ brand }: { brand: Brand }) {
 
 // --- Small parts ---
 
+/** Stands next to what the service has deleted. */
+export const PAST_NOTE = "No longer on the platform. Saved on this computer.";
+
+export function useCopy(text: string) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => void navigator.clipboard.writeText(text).then(() => setCopied(true));
+  return { copied, copy };
+}
+
 export const ErrorText = ({ code, id }: { code: string | null; id?: string }) => (
   <div role="alert" id={id}>
     {code && <p className="error">{message(code)}</p>}

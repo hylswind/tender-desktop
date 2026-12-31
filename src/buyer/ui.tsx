@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { BackupPage, Dialog, Envelope, ErrorText, Frame, start, TagPicker, Tags, toggled, unwrap, useCall, Welcome } from "../ui/common.tsx";
+import type { ReactNode } from "react";
+import { BackupPage, Dialog, Envelope, ErrorText, Frame, PAST_NOTE, start, TagPicker, Tags, toggled, unwrap, useCall, useCopy, Welcome } from "../ui/common.tsx";
 import type { Brand } from "../ui/common.tsx";
 import { count, formatDate, formatPrice, formatTime, timeLeft } from "../ui/format.ts";
 import { isValidDescription, isValidTitle, MAX_DESCRIPTION, MAX_TITLE, TAG_GROUPS } from "../protocol/validate.ts";
@@ -31,7 +32,7 @@ const unixNow = () => Math.floor(Date.now() / 1000);
 function App({ state }: { state: BuyerState }) {
   const [view, setView] = useState<View | null>(null);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
-  const { email, requests } = state;
+  const { email, requests, past } = state;
   if (!email) {
     return (
       <Welcome
@@ -43,45 +44,40 @@ function App({ state }: { state: BuyerState }) {
     );
   }
 
-  const wanted = view?.page === "request" ? requests.find((r) => r.id === view.id) : undefined;
-  // The start page, also after the open request has left the platform.
-  const request = wanted ?? (!view || view.page === "request" ? requests[0] : undefined);
+  const now = unixNow();
+  const choosing = requests.filter((r) => now >= r.expiresAt).sort((a, b) => a.expiresAt - b.expiresAt);
+  const open = requests.filter((r) => now < r.expiresAt);
+  const wanted = view?.page === "request" ? [...requests, ...past].find((r) => r.id === view.id) : undefined;
+  // The start page, also when the open request is not there any more.
+  const request = wanted ?? (!view || view.page === "request" ? (choosing[0] ?? open[0]) : undefined);
+  const total = requests.length + past.length;
   const page = request ? "request" : view?.page === "backup" ? "backup" : "new";
 
+  const menuProps = { current: request, onOpen: (id: string) => setView({ page: "request", id }) };
   const menu = (
     <>
       <button type="button" className="primary full" onClick={() => setView({ page: "new" })}>
         New request
       </button>
-      <div className="nav-list">
+      <div className="nav-list my-requests">
         <h2>My requests</h2>
-        {requests.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="nav-request"
-            aria-current={r === request ? "page" : undefined}
-            onClick={() => setView({ page: "request", id: r.id })}
-          >
-            <span className="nav-title">{r.title}</span>
-            <span>{summary(r.tenders)}</span>
-            <span>{menuTime(r)}</span>
-          </button>
-        ))}
-        {!requests.length && <p>{state.loaded ? "No requests yet" : state.problem ? "Not loaded" : "Loading"}</p>}
+        <MenuSection title="Choosing" requests={choosing} lines={(r) => [summary(r), `Choose by ${formatDate(r.expiresAt + RETENTION)}`]} {...menuProps} />
+        <MenuSection title="Open for tenders" requests={open} lines={(r) => [summary(r), openTime(r)]} {...menuProps} />
+        <MenuSection title="Past" requests={past} lines={(r) => [pastSummary(r)]} limit={PAST_SHOWN} {...menuProps} />
+        {!requests.length && !past.length && <p>{state.loaded ? "No requests yet" : state.problem ? "Not loaded" : "Loading"}</p>}
       </div>
     </>
   );
   return (
     <Frame brand={brand} email={email} problem={state.problem} menu={menu} backupOpen={page === "backup"} onBackup={() => setView({ page: "backup" })}>
-      {request && <RequestPage key={request.id} request={request} email={email} />}
+      {request && (past.includes(request) ? <PastPage key={request.id} request={request} /> : <RequestPage key={request.id} request={request} email={email} />)}
       {page === "backup" && (
         <BackupPage
           bridge={bridge}
-          contents={`The file holds your keys, your sign-in certificate and the list of your ${requests.length ? count(requests.length, "request") : "requests"}. If you lose this computer, only this file can bring your requests back.`}
+          contents={`The file holds your keys, your sign-in certificate, your ${total ? count(total, "request") : "requests"} and the tenders you chose, with the sellers’ emails. If you lose this computer, only this file can bring them back.`}
           reminder={
             <>
-              <strong>Export again after you publish a request.</strong> Older backup files don’t include requests you publish later.
+              <strong>Export again after you publish a request or choose a tender.</strong> Older backup files don’t include what you publish or choose later.
             </>
           }
         />
@@ -100,20 +96,66 @@ function App({ state }: { state: BuyerState }) {
   );
 }
 
-function summary(tenders: ReceivedTender[]): string {
-  if (!tenders.length) return "No tenders yet";
+// --- The list of requests ---
+
+/** How many past requests the menu shows before the user asks for all. */
+const PAST_SHOWN = 5;
+
+function MenuSection({ title, requests, lines, limit = Infinity, current, onOpen }: {
+  title: string;
+  requests: MyRequest[];
+  /** What an entry shows under its title. */
+  lines(request: MyRequest): string[];
+  limit?: number;
+  current: MyRequest | undefined;
+  onOpen(id: string): void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(true);
+  const [all, setAll] = useState(false);
+  if (!requests.length) return null;
+  const shown = all ? requests : requests.slice(0, limit);
+  return (
+    <section>
+      <h3>
+        <button type="button" className="nav-section" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {title} ({requests.length})
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+            <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        </button>
+      </h3>
+      <div id={id} hidden={!open}>
+        {shown.map((r) => (
+          <button key={r.id} type="button" className="nav-request" aria-current={r === current ? "page" : undefined} onClick={() => onOpen(r.id)}>
+            <span className="nav-title">{r.title}</span>
+            {lines(r).map((text) => (
+              <span key={text}>{text}</span>
+            ))}
+          </button>
+        ))}
+        {shown.length < requests.length && (
+          <button type="button" className="link" onClick={() => setAll(true)}>
+            Show all {requests.length}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function summary({ tenders, expiresAt }: MyRequest): string {
+  if (!tenders.length) return unixNow() < expiresAt ? "No tenders yet" : "No tenders";
   const chosen = tenders.filter((t) => t.chosen).length;
   return count(tenders.length, "tender") + (chosen ? `, ${chosen} chosen` : "");
 }
 
-function menuTime(request: MyRequest): string {
-  const now = unixNow();
-  if (now < request.expiresAt) {
-    const left = timeLeft(request.expiresAt, now);
-    return left === "Closes today" ? left : `${left} for tenders`;
-  }
-  return now < request.expiresAt + RETENTION ? `Closed. Choose by ${formatDate(request.expiresAt + RETENTION)}` : "Choosing has ended";
+function openTime(request: MyRequest): string {
+  const left = timeLeft(request.expiresAt);
+  return left === "Closes today" ? left : `${left} for tenders`;
 }
+
+const pastSummary = ({ tenders, expiresAt }: MyRequest): string => `${tenders.length || "None"} chosen, ended ${formatDate(expiresAt + RETENTION)}`;
 
 // --- One request and its tenders ---
 
@@ -137,46 +179,29 @@ function RequestPage({ request, email }: { request: MyRequest; email: string }) 
 
   return (
     <>
-      <header className="request-header">
-        <div className="request-text">
-          <h1>{request.title}</h1>
-          <Tags tags={request.tags} />
-          <p className="written muted">{request.description}</p>
-        </div>
+      <RequestHeader request={request}>
         <Timeline request={request} />
-      </header>
+      </RequestHeader>
       <section className="tenders">
         <ErrorText code={error} />
-        <h2 className="list-title">{summary(tenders)}</h2>
+        <h2 className="list-title">{summary(request)}</h2>
         {!tenders.length && unixNow() < request.expiresAt && <p className="empty">This app checks for new tenders every minute.</p>}
         {tenders.map((t) => (
-          <article key={t.id} className="tender">
-            <div className="tender-price">
-              {t.currency} {formatPrice(t.price)}
-            </div>
-            <div className="tender-text">
-              <div className="tender-from">
-                <strong>{t.email}</strong>
-                <span className="muted small">Submitted {formatTime(t.createdAt)}</span>
+          <Tender key={t.id} tender={t}>
+            {t.chosen ? (
+              <div className="chosen">
+                <strong>Chosen</strong>
+                <span>Your email was shared</span>
               </div>
-              <p className="written">{t.message}</p>
-            </div>
-            <div className="tender-choice">
-              {t.chosen ? (
-                <div className="chosen">
-                  <strong>Chosen</strong>
-                  <span>Your email was shared</span>
-                </div>
-              ) : (
-                canChoose && (
-                  <label className="select">
-                    <input type="checkbox" checked={selected.includes(t.id)} onChange={() => setSelected(toggled(selected, t.id))} />
-                    Select
-                  </label>
-                )
-              )}
-            </div>
-          </article>
+            ) : (
+              canChoose && (
+                <label className="select">
+                  <input type="checkbox" checked={selected.includes(t.id)} onChange={() => setSelected(toggled(selected, t.id))} />
+                  Select
+                </label>
+              )
+            )}
+          </Tender>
         ))}
       </section>
       {picked.length > 0 && (
@@ -219,6 +244,74 @@ function RequestPage({ request, email }: { request: MyRequest; email: string }) 
         </Dialog>
       )}
     </>
+  );
+}
+
+function RequestHeader({ request, children }: { request: MyRequest; children: ReactNode }) {
+  return (
+    <header className="request-header">
+      <div className="request-text">
+        <h1>{request.title}</h1>
+        <Tags tags={request.tags} />
+        <p className="written muted">{request.description}</p>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+function Tender({ tender, children }: { tender: ReceivedTender; children: ReactNode }) {
+  return (
+    <article className="tender">
+      <div className="tender-price">
+        {tender.currency} {formatPrice(tender.price)}
+      </div>
+      <div className="tender-text">
+        <div className="tender-from">
+          <strong>{tender.email}</strong>
+          <span className="muted small">Submitted {formatTime(tender.createdAt)}</span>
+        </div>
+        <p className="written">{tender.message}</p>
+      </div>
+      <div className="tender-choice">{children}</div>
+    </article>
+  );
+}
+
+// --- A request that is no longer on the platform ---
+
+function PastPage({ request }: { request: MyRequest }) {
+  const { tenders } = request;
+  return (
+    <>
+      <RequestHeader request={request}>
+        <dl className="past-dates">
+          <dt>Tenders closed</dt>
+          <dd>{formatTime(request.expiresAt)}</dd>
+          <dt>Choosing ended</dt>
+          <dd>{formatTime(request.expiresAt + RETENTION)}</dd>
+        </dl>
+        <p className="muted small">{PAST_NOTE}</p>
+      </RequestHeader>
+      <section className="tenders">
+        <h2 className="list-title">{tenders.length ? count(tenders.length, "chosen tender") : "None chosen"}</h2>
+        {!tenders.length && <p className="empty">You didn’t choose a tender before choosing ended. Only tenders you choose are saved on this computer.</p>}
+        {tenders.map((t) => (
+          <Tender key={t.id} tender={t}>
+            <CopyEmail email={t.email} />
+          </Tender>
+        ))}
+      </section>
+    </>
+  );
+}
+
+function CopyEmail({ email }: { email: string }) {
+  const { copied, copy } = useCopy(email);
+  return (
+    <button type="button" className="secondary" aria-label={`Copy ${email}`} onClick={copy}>
+      {copied ? "Copied" : "Copy email"}
+    </button>
   );
 }
 

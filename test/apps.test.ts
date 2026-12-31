@@ -27,11 +27,11 @@ interface App {
   close(): Promise<void>;
 }
 
-async function launch(id: AppId, email: string, data = mkdtempSync(join(dir, "data-")), program: string = id): Promise<App> {
+async function launch(id: AppId, email: string, data = mkdtempSync(join(dir, "data-")), program: string = id, daysLater = 0): Promise<App> {
   const electron = await _electron.launch({
     executablePath: createRequire(import.meta.url)("electron") as unknown as string,
     args: [join(dir, program), ...(process.platform === "linux" ? ["--no-sandbox"] : [])],
-    env: { ...(process.env as Record<string, string>), TEST_EMAIL: email, TEST_ENCLAVE_URL: stack.enclave.url, TEST_DATA_DIRECTORY: data, XDG_CONFIG_HOME: data },
+    env: { ...(process.env as Record<string, string>), TEST_EMAIL: email, TEST_ENCLAVE_URL: stack.enclave.url, TEST_DATA_DIRECTORY: data, TEST_DAYS_LATER: String(daysLater), XDG_CONFIG_HOME: data },
   });
   running.push(electron);
   const page = await electron.firstWindow();
@@ -198,6 +198,18 @@ appTest("a buyer and sellers use both apps from sign-in to the buyer's email", a
   await buyer.page.getByText("Your email was shared").waitFor();
   await buyer.shoot("buyer-chosen");
 
+  // The list says what each request waits for.
+  await button(buyer, "Open for tenders (2)").waitFor();
+  assert.equal(await button(buyer, /^(Choosing|Past) \(/).count(), 0);
+  await buyer.page.clock.setFixedTime(Date.now() + 8 * 86400_000);
+  await button(buyer, "Backup and restore").click();
+  await button(buyer, "Choosing (1)").waitFor();
+  await button(buyer, /^Office move and disposal.*1 tender.*Choose by/).click();
+  await buyer.page.getByRole("checkbox").waitFor();
+  await buyer.shoot("buyer-choosing");
+  await button(buyer, "Open for tenders (1)").click();
+  assert.equal(await button(buyer, new RegExp(`^${TITLE}`)).isVisible(), false);
+
   seller = await reload(seller, "seller", "studio@marrow.example");
   await button(seller, "My tenders").click();
   await seller.page.getByRole("heading", { name: "Chosen (1)" }).waitFor();
@@ -224,6 +236,22 @@ appTest("a buyer and sellers use both apps from sign-in to the buyer's email", a
     const saved = readFileSync(join(app.data, "data.bin")).toString("latin1");
     assert.ok(!saved.includes("kem_seed") && !saved.includes("northpier"));
   }
+
+  // Once the platform has deleted the requests, the buyer still has the chosen tender.
+  await buyer.close();
+  buyer = await launch("buyer", "lin@northpier.example", buyer.data, "buyer", 40);
+  await button(buyer, "Past (2)").waitFor();
+  await button(buyer, /^Office move and disposal.*None chosen, ended/).click();
+  await buyer.page.getByRole("heading", { name: "None chosen" }).waitFor();
+  await buyer.shoot("buyer-past-none");
+  await button(buyer, new RegExp(`^${TITLE}.*1 chosen, ended`)).click();
+  await buyer.page.getByRole("heading", { name: "1 chosen tender" }).waitFor();
+  await buyer.page.getByText("Six weeks.").waitFor();
+  assert.equal(await buyer.page.getByText("bids@olivegrid.example").count(), 0);
+  await buyer.shoot("buyer-past");
+  await button(buyer, "Copy studio@marrow.example").click();
+  await buyer.page.getByText("Copied").waitFor();
+  assert.equal(await buyer.electron.evaluate(({ clipboard }) => clipboard.readText()), "studio@marrow.example");
 
   // Backup and restore.
   const file = join(dir, "requestack-buyer-backup");
