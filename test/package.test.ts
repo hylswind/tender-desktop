@@ -15,6 +15,7 @@ import { removeFolder } from "./stack.ts";
 
 const root = join(import.meta.dirname, "..");
 const dir = mkdtempSync(join(tmpdir(), "tender-package-"));
+const unpacked = join(dir, "unpacked");
 const ids = Object.keys(APPS) as AppId[];
 const programFolder = (id: AppId) => join(root, "dist", APPS[id]);
 
@@ -28,6 +29,13 @@ before(() => {
   const file = join(dir, "config.json");
   writeFileSync(file, JSON.stringify(config));
   execFileSync(process.execPath, [join(root, "scripts/package.ts"), file], { stdio: "inherit" });
+
+  if (process.platform !== "win32") return;
+  const zip = join(root, "dist", "requestack-windows-x64.zip");
+  // Windows PowerShell cannot use the modules of a PowerShell 7 that started this test.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"));
+  const command = `$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '${zip}' -DestinationPath '${unpacked}'`;
+  execFileSync("powershell", ["-NoProfile", "-Command", command], { env, stdio: "inherit" });
 });
 after(() => removeFolder(dir));
 
@@ -45,13 +53,7 @@ for (const id of ids) {
     assert.equal(fuses[FuseV1Options.OnlyLoadAppFromAsar], FuseState.ENABLE);
   });
 
-  test(`the unpacked ${id} zip file starts`, { skip: process.platform !== "win32" }, async () => {
-    const unpacked = join(dir, id);
-    const zip = join(root, "dist", `requestack-${id}-windows-x64.zip`);
-    // Windows PowerShell cannot use the modules of a PowerShell 7 that started this test.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"));
-    const command = `$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '${zip}' -DestinationPath '${unpacked}'`;
-    execFileSync("powershell", ["-NoProfile", "-Command", command], { env, stdio: "inherit" });
+  test(`the ${id} app from the zip file starts`, { skip: process.platform !== "win32" }, async () => {
     const port = id === "buyer" ? 19222 : 19223;
     const child = spawn(join(unpacked, APPS[id], `${APPS[id]}.exe`), [`--remote-debugging-port=${port}`], {
       stdio: "ignore",

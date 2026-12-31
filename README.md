@@ -50,13 +50,13 @@ npm ci
 npm run package -- config.json
 ```
 
-This writes `requestack-buyer-windows-x64.zip` and `requestack-seller-windows-x64.zip` to `dist`. There is no installer: unpack a zip file and run the `.exe` in it.
+This writes `requestack-windows-x64.zip` to `dist`. It holds a `Requestack Buyer` folder and a `Requestack Seller` folder. There is no installer: unpack the zip file and run the `.exe` in the folder of the app you need.
 
 > [!IMPORTANT]
 > Keep the configuration file out of the repository. An app cannot change its configuration when it runs, so build again when the address or the keys change.
 
 > [!TIP]
-> The zip files can also be built on Linux, which needs the `zip` command.
+> The zip file can also be built on Linux, which needs the `zip` command.
 
 ## Local data and backups
 
@@ -98,7 +98,7 @@ After a format change in `tender-enclave`, update the TypeScript code and the co
 | `npm test` | Formats against the vectors, sign-in, backups and configuration |
 | `npm run test:live` | Formats and both apps without windows, against the real services |
 | `npm run test:apps` | Both apps in their windows, against the real services |
-| `npm run test:package` | The zip files. On Windows it also starts the programs |
+| `npm run test:package` | The packaged programs. On Windows it also starts them from the zip file |
 
 `test:live` and `test:apps` build the enclave and operator services at the commits named in `test/stack.ts`. They need Git, Go, `psql` and a PostgreSQL server where they can create databases:
 
