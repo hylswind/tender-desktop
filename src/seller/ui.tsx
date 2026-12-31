@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { BackupPage, Envelope, ErrorText, Frame, RefreshButton, start, TagPicker, Tags, toggled, unwrap, useCall, Welcome, PAST_NOTE, useCopy } from "../ui/common.tsx";
+import { BackupPage, Envelope, ErrorText, Frame, Icon, RefreshButton, start, TagPicker, Tags, toggled, unwrap, useCall, Welcome, PAST_NOTE, useCopy } from "../ui/common.tsx";
 import type { Brand } from "../ui/common.tsx";
 import { count, formatPrice, formatTime, parsePrice, timeLeft } from "../ui/format.ts";
 import { isValidMessage, isValidPrice, MAX_MESSAGE, TAG_GROUPS } from "../protocol/validate.ts";
@@ -179,8 +179,8 @@ function FindPage({ search, onOpen }: { search: Search; onOpen(request: OpenRequ
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <button type="submit" className="primary" disabled={busy}>
-            Search
+          <button type="submit" className="primary icon-button" aria-label="Search" title="Search" disabled={busy}>
+            <Icon name="search" />
           </button>
         </div>
         <div className="find-tags">

@@ -54,7 +54,7 @@
   gap: 10px;
 }
 .find-words button {
-  flex: none;
+  width: 50px;
 }
 .find-header input[type="search"] {
   min-height: 50px;

@@ -85,6 +85,7 @@ async function submit(seller: App, title: string, currency: string, price: strin
 async function refresh(app: App) {
   await button(app, "Refresh").click();
   await button(app, "Refreshed").waitFor();
+  await button(app, "Refresh").waitFor();
 }
 
 /** Closes the app and starts it again with the same data. */
