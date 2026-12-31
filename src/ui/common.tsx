@@ -164,7 +164,6 @@ export function Dialog({ children, className, labelledBy, onClose }: { children:
 const ICONS = {
   search: "M19 11a8 8 0 1 1-16 0a8 8 0 1 1 16 0M21 21l-4.35-4.35",
   refresh: "M23 4v6h-6M20.49 15a9 9 0 1 1-2.12-9.36L23 10",
-  check: "M20 6L9 17l-5-5",
 };
 
 export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
@@ -193,7 +192,7 @@ export function RefreshButton({ bridge, problem }: { bridge: CommonBridge; probl
   // Not disabled while busy, which would take the keyboard focus away.
   return (
     <button type="button" className="secondary icon-button refresh" aria-label={label} title={label} aria-busy={busy} onClick={() => !busy && void refresh()}>
-      <Icon name={succeeded ? "check" : "refresh"} />
+      <Icon name="refresh" />
     </button>
   );
 }

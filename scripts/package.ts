@@ -1,4 +1,4 @@
-// Builds the zip file of each app for Windows:
+// Builds the zip file for Windows, which holds both apps:
 //   node scripts/package.ts <configuration file>
 import { packager } from "@electron/packager";
 import { flipFuses, FuseV1Options, FuseVersion } from "@electron/fuses";
@@ -49,16 +49,17 @@ async function packageApp(id: AppId): Promise<void> {
     [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
     [FuseV1Options.OnlyLoadAppFromAsar]: true,
   });
-
-  const zip = `requestack-${id}-windows-x64.zip`;
-  if (process.platform === "win32") {
-    // The tar of Windows writes zip files. Another one can come first in PATH.
-    const tar = join(process.env["SystemRoot"]!, "System32", "tar.exe");
-    await run(tar, ["-a", "-c", "-f", zip, name], { cwd: dist });
-  } else {
-    await run("zip", ["-q", "-r", zip, name], { cwd: dist });
-  }
-  console.log(join(dist, zip));
 }
 
 await Promise.all((Object.keys(APPS) as AppId[]).map(packageApp));
+
+const names = Object.values(APPS);
+const zip = "requestack-windows-x64.zip";
+if (process.platform === "win32") {
+  // The tar of Windows writes zip files. Another one can come first in PATH.
+  const tar = join(process.env["SystemRoot"]!, "System32", "tar.exe");
+  await run(tar, ["-a", "-c", "-f", zip, ...names], { cwd: dist });
+} else {
+  await run("zip", ["-q", "-r", zip, ...names], { cwd: dist });
+}
+console.log(join(dist, zip));
