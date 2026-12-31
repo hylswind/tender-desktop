@@ -57,15 +57,28 @@ async function signedIn<S extends BuyerService | SellerService>(...args: Paramet
   return app;
 }
 
-/** Refreshes until the state is as expected. */
+/** Refreshes until one succeeds and the state is as expected. A failed one leaves lists empty that were never loaded. */
 async function until(service: BuyerService | SellerService, met: () => boolean) {
   for (let i = 0; i < 100; i++) {
     await service.refresh();
-    if (met()) return;
+    const { problem } = service.state();
+    if (!problem && met()) return;
+    if (problem) console.error("a refresh failed:", problem);
     await sleep(100);
   }
   assert.fail("the expected state was not reached");
 }
+
+// The apps keep only an error code, so show why a call got no answer.
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (...args) => {
+  try {
+    return await originalFetch(...args);
+  } catch (error) {
+    console.error("no answer from", String(args[0]), error);
+    throw error;
+  }
+};
 
 let stack: Stack;
 before(async () => {
